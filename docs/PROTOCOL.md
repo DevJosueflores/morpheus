@@ -87,7 +87,13 @@ All errors are `{"error": "message"}`:
 - `GET /chat/events?after=<id>` — Server-Sent Events live stream
 - `POST /ask` `{"question": "..."}` — retrieval answer or routed task
 - `POST /knowledge` (authenticated) `{"title": "...", "body": "..."}` —
-  teach the community; Morpheus can answer from it afterwards
+  teach the community; Morpheus can answer from it afterwards. Identical
+  knowledge is deduplicated instead of stored twice
+- `GET /knowledge/duplicates?threshold=0.8` — near-duplicate pairs for
+  curation (similarity, entry to keep, entry to merge)
+- `POST /knowledge/<id>/delete` (authenticated) — remove an entry
+- `POST /knowledge/<id>/merge` (authenticated) `{"into": 2}` — fold an
+  entry into another, keeping both bodies and provenances
 
 ## Projects and artifacts
 

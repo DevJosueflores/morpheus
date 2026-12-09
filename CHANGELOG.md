@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Knowledge curation (issue #14): tf-idf cosine retrieval so rare topic
+  terms outweigh common words; identical knowledge is deduplicated when
+  taught or learned from task results; delete/merge/near-duplicate
+  reports for the community knowledge base (`morpheus knowledge
+  --duplicates|--delete|--merge`, `GET /knowledge/duplicates`,
+  `POST /knowledge/<id>/delete|merge`).
 - Living face everywhere: the explanatory loop's center, banner,
   SVG logo and web chat now carry the same Morpheus animation as the
   README logo (moving antennae/nodes, eyes looking around and

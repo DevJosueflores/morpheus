@@ -49,10 +49,22 @@ def _parser() -> argparse.ArgumentParser:
                       help="custom persona display name (overrides --persona)")
     chat.add_argument("--voice-rate", type=int, default=None,
                       help="speech rate in words per minute where supported")
-    knowledge = sub.add_parser("knowledge", help="add or list community knowledge")
+    knowledge = sub.add_parser(
+        "knowledge",
+        help="add, list, curate or deduplicate community knowledge")
     knowledge.add_argument("--title", default=None)
     knowledge.add_argument("--body", default=None)
     knowledge.add_argument("--source", default="")
+    knowledge.add_argument("--delete", type=int, default=None, metavar="ID",
+                           help="delete a knowledge entry by id")
+    knowledge.add_argument("--merge", type=int, default=None, metavar="ID",
+                           help="merge this entry into --into")
+    knowledge.add_argument("--into", type=int, default=None, metavar="ID")
+    knowledge.add_argument("--duplicates", action="store_true",
+                           help="list near-duplicate knowledge pairs")
+    knowledge.add_argument("--threshold", type=float, default=0.8,
+                           help="similarity threshold for --duplicates "
+                                "(default: 0.8)")
     sub.add_parser("agents", help="list registered agents")
     sub.add_parser("personas", help="list the voice/persona menu")
     sub.add_parser("channels", help="list channels")
@@ -138,7 +150,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         speak(result['reply']['body'], voice_name=args.voice_name,
                               rate=voice_rate, pitch=persona["pitch"])
             if args.command == "knowledge":
-                if args.title and args.body:
+                if args.delete is not None:
+                    result = {"deleted":
+                              community.delete_knowledge(args.delete)}
+                elif args.merge is not None:
+                    result = {"knowledge": community.merge_knowledge(
+                        args.merge, args.into)}
+                elif args.duplicates:
+                    result = {"duplicates": community.duplicate_knowledge(
+                        args.threshold)}
+                elif args.title and args.body:
                     result = {"knowledge": community.add_knowledge(
                         args.title, args.body, source=args.source)}
                 else:
