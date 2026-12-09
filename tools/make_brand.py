@@ -295,8 +295,8 @@ def loop_frame(step, phase, face_t=0.0, w=960, h=540):
     d.ellipse([px - 9, py - 9, px + 9, py + 9], fill=ORB)
     # The center is the same living face as the logo: antennae/nodes
     # move, eyes look around and blink, cheeks/mouth/star/ears move.
-    face = animated_face_frame(face_t, size=265)
-    img.paste(face, (center[0] - 132, center[1] - 144), face)
+    face = animated_face_frame(face_t, size=290)
+    img.paste(face, (center[0] - 145, center[1] - 158), face)
     d = ImageDraw.Draw(img)
     for i, (pos, name) in enumerate(zip(positions, AGENTS)):
         hl = i == step % len(positions)
