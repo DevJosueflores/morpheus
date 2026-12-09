@@ -16,6 +16,7 @@ from typing import Any
 
 CONNECTORS: dict[str, dict[str, Any]] = {
     "claude-code": {
+        "category": "code",
         "name": "Claude Code",
         "kind": "local_cli",
         "auth": "official CLI login, done by the user inside Claude Code "
@@ -29,6 +30,7 @@ CONNECTORS: dict[str, dict[str, Any]] = {
                  "your own account, then `morpheus claude status`.",
     },
     "github": {
+        "category": "code",
         "name": "GitHub",
         "kind": "oauth_or_token",
         "auth": "OAuth app or a fine-grained personal access token created "
@@ -39,6 +41,7 @@ CONNECTORS: dict[str, dict[str, Any]] = {
                  "Morpheus may touch; grant only the scopes needed.",
     },
     "dns": {
+        "category": "infrastructure",
         "name": "Domain / DNS provider",
         "kind": "official_api",
         "auth": "Provider API token (e.g. Cloudflare) scoped to one zone, "
@@ -49,6 +52,7 @@ CONNECTORS: dict[str, dict[str, Any]] = {
                  "DNS changes still need per-step owner approval.",
     },
     "google-play": {
+        "category": "stores",
         "name": "Google Play Console",
         "kind": "official_api",
         "auth": "Play Developer API service account owned by the developer.",
@@ -58,6 +62,7 @@ CONNECTORS: dict[str, dict[str, Any]] = {
                  "permissions for your app only.",
     },
     "app-store": {
+        "category": "stores",
         "name": "App Store Connect",
         "kind": "official_api",
         "auth": "App Store Connect API key owned by the developer.",
@@ -67,6 +72,7 @@ CONNECTORS: dict[str, dict[str, Any]] = {
                  "role; signing identities stay with the owner.",
     },
     "social": {
+        "category": "social",
         "name": "Social networks",
         "kind": "oauth",
         "auth": "Official OAuth per network (LinkedIn, X, etc.), granted "
@@ -75,6 +81,66 @@ CONNECTORS: dict[str, dict[str, Any]] = {
         "capabilities": ["social-publishing"],
         "setup": "Authorize the official app for each network and grant "
                  "only read or post scope, as needed.",
+    },
+    "gitlab": {
+        "category": "code", "name": "GitLab", "kind": "oauth_or_token",
+        "auth": "OAuth or a project access token created by the owner, "
+                "kept in the OS keychain / secret store.",
+        "scopes": ["repo:read", "repo:write", "issues:write"],
+        "capabilities": ["source-control", "deploy"],
+        "setup": "Create a scoped token for only the projects Morpheus "
+                 "may touch.",
+    },
+    "cloud-deploy": {
+        "category": "cloud", "name": "Cloud / deploy (AWS, GCP, Azure, "
+        "Vercel, Cloudflare)", "kind": "official_api",
+        "auth": "Provider IAM/OIDC or scoped API token owned by the "
+                "account holder; deploys still need owner approval.",
+        "scopes": ["deploy:read", "deploy:write"],
+        "capabilities": ["deploy", "backend"],
+        "setup": "Create a least-privilege deploy role/token for one "
+                 "project/environment.",
+    },
+    "email-calendar": {
+        "category": "communication", "name": "Email and calendar "
+        "(Gmail / Google Calendar, Outlook)", "kind": "oauth",
+        "auth": "Official OAuth granted by the account owner; read and "
+                "send are separate scopes.",
+        "scopes": ["mail:read", "mail:send", "calendar:read",
+                   "calendar:write"],
+        "capabilities": ["communication", "scheduling"],
+        "setup": "Authorize the official app; grant send/write only if "
+                 "Morpheus should act, not just read.",
+    },
+    "messaging": {
+        "category": "communication", "name": "Messaging (Slack, Discord, "
+        "Telegram, WhatsApp Business)", "kind": "official_api",
+        "auth": "Official bot/app tokens or OAuth per platform, created "
+                "by the workspace/account owner.",
+        "scopes": ["messages:read", "messages:send"],
+        "capabilities": ["communication", "social-publishing"],
+        "setup": "Install the official app/bot in only the channels "
+                 "Morpheus may use.",
+    },
+    "data-files": {
+        "category": "data", "name": "Data and files (Drive, Sheets, "
+        "databases)", "kind": "oauth_or_token",
+        "auth": "Official OAuth or a read-only database role owned by "
+                "the data owner.",
+        "scopes": ["files:read", "files:write", "data:read", "data:write"],
+        "capabilities": ["data", "research"],
+        "setup": "Share only the folders/datasets Morpheus needs; prefer "
+                 "read-only first.",
+    },
+    "payments": {
+        "category": "commerce", "name": "Payments (Stripe and similar)",
+        "kind": "official_api",
+        "auth": "Restricted API key owned by the merchant. Any charge, "
+                "payout or price change is owner-gated, always.",
+        "scopes": ["payments:read", "payments:write"],
+        "capabilities": ["commerce"],
+        "setup": "Create a restricted key; Morpheus never moves money "
+                 "without explicit owner approval per action.",
     },
 }
 

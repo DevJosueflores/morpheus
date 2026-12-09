@@ -24,7 +24,8 @@ def find_tts() -> Optional[str]:
 
 
 def speak(text: str, voice_name: Optional[str] = None,
-          rate: Optional[int] = None) -> bool:
+          rate: Optional[int] = None,
+          pitch: Optional[float] = None) -> bool:
     """Speak text with the system TTS. Returns False if unavailable.
 
     ``voice_name``/``rate`` are passed only where the system TTS supports
@@ -39,10 +40,14 @@ def speak(text: str, voice_name: Optional[str] = None,
         args += ["-v", voice_name or "pt-br"]
         if rate:
             args += ["-s", str(int(rate))]
+        if pitch:
+            args += ["-p", str(max(0, min(99, int(50 * pitch))))]
     elif command.endswith("spd-say"):
         args += ["-l", voice_name or "pt-BR"]
         if rate:
             args += ["-r", str(max(-100, min(100, int(rate) - 175)))]
+        if pitch:
+            args += ["-p", str(max(-100, min(100, int((pitch - 1) * 100))))]
     elif command.endswith("say"):
         if voice_name:
             args += ["-v", voice_name]

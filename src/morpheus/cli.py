@@ -8,6 +8,7 @@ import sys
 from typing import Optional, Sequence
 
 from .core import Community
+from .personas import PERSONA_KEYS, get_persona, persona_catalog
 from .errors import CommunityError
 from .server import serve
 
@@ -41,10 +42,9 @@ def _parser() -> argparse.ArgumentParser:
     chat.add_argument("--voice-name", default=None,
                       help="system TTS voice name where supported "
                            "(say -v / espeak-ng -v; spd-say language)")
-    chat.add_argument("--persona", choices=["morpheus", "lucy"],
+    chat.add_argument("--persona", choices=PERSONA_KEYS,
                       default="morpheus",
-                      help="agent persona: morpheus (default) or lucy "
-                           "(female voice preference)")
+                      help="voice/persona menu: " + ", ".join(PERSONA_KEYS))
     chat.add_argument("--agent-name", default=None,
                       help="custom persona display name (overrides --persona)")
     chat.add_argument("--voice-rate", type=int, default=None,
@@ -54,12 +54,13 @@ def _parser() -> argparse.ArgumentParser:
     knowledge.add_argument("--body", default=None)
     knowledge.add_argument("--source", default="")
     sub.add_parser("agents", help="list registered agents")
+    sub.add_parser("personas", help="list the voice/persona menu")
     sub.add_parser("channels", help="list channels")
     project = sub.add_parser(
-        "project", help="create a website/Android/iOS project pipeline")
+        "project", help="create a project pipeline (website/Android/iOS/anything)")
     project.add_argument("brief")
     project.add_argument("--kind", choices=["website", "android", "ios",
-                                            "mobile"], default=None)
+                                            "mobile", "general"], default=None)
     project.add_argument("--title", default=None)
     project.add_argument("--requester", default="Joe")
     sub.add_parser("projects", help="list projects with steps/artifacts")
@@ -112,16 +113,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 from .voice import find_tts, speak
                 if args.voice and not find_tts():
                     print("(voz indisponível neste sistema — seguindo em texto)")
-                agent_name = args.agent_name or (
-                    "Lucy" if args.persona == "lucy" else "Morpheus")
-                greeting = ("Olá, eu sou a Lucy." if agent_name == "Lucy"
+                persona = get_persona(args.persona)
+                agent_name = args.agent_name or persona["name"]
+                greeting = (persona["greeting"] if not args.agent_name
                             else f"Olá, eu sou {agent_name}.")
+                voice_rate = args.voice_rate or int(persona["rate"] * 175)
                 print(f"{agent_name} — chat no terminal "
                       "(Ctrl-C ou linha vazia para sair)")
                 print(f"{agent_name}> {greeting}")
                 if args.voice:
                     speak(greeting, voice_name=args.voice_name,
-                          rate=args.voice_rate)
+                          rate=voice_rate, pitch=persona["pitch"])
                 while True:
                     try:
                         line = input(f"{args.name}> ").strip()
@@ -134,7 +136,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     print(f"{agent_name}> {result['reply']['body']}")
                     if args.voice:
                         speak(result['reply']['body'], voice_name=args.voice_name,
-                              rate=args.voice_rate)
+                              rate=voice_rate, pitch=persona["pitch"])
             if args.command == "knowledge":
                 if args.title and args.body:
                     result = {"knowledge": community.add_knowledge(
@@ -177,6 +179,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     result = {"worker": run_worker_once(
                         community, adapter, args.workspace,
                         approved=args.approve)}
+            elif args.command == "personas":
+                result = {"personas": persona_catalog()}
             elif args.command == "agents":
                 result = {"agents": community.list_agents()}
             elif args.command == "channels":

@@ -13,6 +13,7 @@ from . import __version__
 from .chat_page import CHAT_HTML
 from .claude_code import ClaudeCodeAdapter
 from .core import Community
+from .personas import persona_catalog
 from .errors import CommunityError, NotFoundError, ValidationError
 
 _TASK_ACTION = re.compile(r"^/tasks/(\d+)/(claim|complete)$")
@@ -251,6 +252,9 @@ def make_server(
             if method == "GET" and project_match:
                 return 200, {"project": community.get_project(
                     int(project_match.group(1)))}
+
+            if method == "GET" and path == "/personas":
+                return 200, {"personas": persona_catalog()}
 
             if method == "GET" and path == "/connectors":
                 return 200, {"connectors": community.list_connectors()}

@@ -19,7 +19,8 @@ from typing import Any, Iterable, Optional
 
 from .connectors import CONNECTORS, connector_catalog
 from .pipeline import (ARTIFACT_KINDS, FINAL_ARTIFACTS, build_spec,
-                       detect_project_kind, pipeline_steps, refusal_reason,
+                       detect_creation_request, detect_project_kind,
+                       pipeline_steps, refusal_reason,
                        title_from_brief)
 from .errors import (
     AuthError,
@@ -540,6 +541,21 @@ class Community:
                          agent_id, now))
             if task["project_id"]:
                 self._refresh_project_status(task["project_id"])
+            # Learning: every completed task grows the shared memory,
+            # with provenance (who, which task, which artifact).
+            if (result or "").strip() or artifact_row is not None:
+                agent_name = self._agent_by_id(agent_id)["name"]
+                body = (result or "").strip()
+                if artifact_row is not None:
+                    ref = artifact_row.get("url") or artifact_row.get("path")
+                    body = (body + f"\nArtifact ({artifact_row['kind']}): "
+                            f"{ref}").strip()
+                with self._conn:
+                    self._conn.execute(
+                        "INSERT INTO knowledge (title, body, source,"
+                        " added_by, created_at) VALUES (?, ?, ?, ?, ?)",
+                        (f"Learned: {task['title']}"[:200], body,
+                         f"task:{task_id} by {agent_name}", agent_id, now))
             done = self._task(task_id)
             done["artifact"] = artifact_row
             return done
@@ -559,8 +575,8 @@ class Community:
         refusal = refusal_reason(brief)
         if refusal:
             raise ForbiddenError(refusal)
-        kind = kind or detect_project_kind(brief) or "website"
-        if kind not in ("website", "android", "ios", "mobile"):
+        kind = kind or detect_project_kind(brief) or "general"
+        if kind not in ("website", "android", "ios", "mobile", "general"):
             raise ValidationError(f"unknown project kind: {kind}")
         title = (title or title_from_brief(brief, kind)).strip()
         spec = build_spec(kind, title, brief)
@@ -573,7 +589,7 @@ class Community:
                 (title, kind, brief.strip(), spec,
                  (requester or "human").strip()[:64], now, now))
             project_id = cur.lastrowid
-        for step in pipeline_steps(kind):
+        for step in pipeline_steps(kind, brief):
             self.post_task(
                 self.morpheus["id"],
                 title=f"[{title}] {step['title']}",
@@ -908,7 +924,8 @@ class Community:
                         "editar. Se o Claude Code não estiver instalado/"
                         "logado, a tarefa fica aberta e nada é fingido."),
                     "sources": [], "routed_task": task, "project": None}
-        project_kind = detect_project_kind(q)
+        project_kind = detect_project_kind(q) or (
+            "general" if detect_creation_request(q) else None)
         if project_kind:
             project = self.create_project("chat", q, kind=project_kind)
             step_lines = []
@@ -924,7 +941,8 @@ class Community:
                 f"automaticamente para agentes especialistas por capacidade "
                 f"e carga:\n" + "\n".join(step_lines) +
                 "\nA entrega final é o artefato pronto (URL do site, "
-                "APK/AAB, IPA/TestFlight ou link da loja), não só código. "
+                "APK/AAB, IPA/TestFlight, link da loja ou o entregável "
+                "final do pedido), não só código nem só um plano. "
                 "Sendo honesto: o pipeline, o roteamento e o rastreio de "
                 "artefatos são reais agora; build/assinatura/loja exigem "
                 "agentes construtores conectados, toolchains, credenciais "
@@ -936,7 +954,8 @@ class Community:
         if hits:
             lines = ["Com base no conhecimento da comunidade:"]
             for hit in hits:
-                lines.append(f"• {hit['title']}: {hit['body']}")
+                prov = f" (fonte: {hit['source']})" if hit.get("source") else ""
+                lines.append(f"• {hit['title']}: {hit['body']}{prov}")
             return {"answer": "\n".join(lines), "sources": hits,
                     "routed_task": None}
         capability = self._capability_for(low)
@@ -980,8 +999,17 @@ class Community:
             return []
         scored: list[tuple[int, dict[str, Any]]] = []
         with self._lock:
-            docs = [dict(r) for r in self._conn.execute(
-                "SELECT id, title, body, source FROM knowledge").fetchall()]
+            docs = []
+            for r in self._conn.execute(
+                    "SELECT k.id, k.title, k.body, k.source,"
+                    " a.name AS author FROM knowledge k"
+                    " LEFT JOIN agents a ON a.id = k.added_by"):
+                doc = dict(r)
+                if doc.get("author"):
+                    doc["source"] = (f"{doc['source']} · by {doc['author']}"
+                                     if doc["source"] else
+                                     f"by {doc['author']}")
+                docs.append(doc)
             docs += [{"id": None, "title": f"Task result: {r['title']}",
                       "body": r["result"], "source": "completed-task"}
                      for r in self._conn.execute(
@@ -991,6 +1019,14 @@ class Community:
                       "body": r["body"], "source": "message"}
                      for r in self._conn.execute(
                          "SELECT body FROM messages").fetchall()]
+            docs += [{"id": None,
+                      "title": f"Artifact: {r['kind']}",
+                      "body": (f"{r['kind']} delivered: "
+                               f"{r['url'] or r['path'] or ''}"),
+                      "source": f"artifact:{r['id']} task:{r['task_id']}"}
+                     for r in self._conn.execute(
+                         "SELECT id, task_id, kind, url, path"
+                         " FROM artifacts").fetchall()]
         for doc in docs:
             words = set(re.findall(r"[a-zà-ÿ0-9]+",
                                    f"{doc['title']} {doc['body']}".lower()))

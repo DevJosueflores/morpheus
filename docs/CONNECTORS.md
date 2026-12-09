@@ -64,6 +64,18 @@ capability/load, gates approvals and records artifacts.
 | `google-play` | Play Developer API service account | `play:publish` | Play Store publishing |
 | `app-store` | App Store Connect API key | `appstore:publish`, `testflight:upload` | App Store / TestFlight |
 | `social` | Official OAuth per network | `social:read`, `social:post` | social publishing |
+| `gitlab` | OAuth / project token | `repo:read`, `repo:write`, `issues:write` | source control, deploy |
+| `cloud-deploy` | Provider IAM/OIDC, scoped token | `deploy:read`, `deploy:write` | cloud deploy (owner-gated) |
+| `email-calendar` | Official OAuth | `mail:read/send`, `calendar:read/write` | communication, scheduling |
+| `messaging` | Official bot/app tokens | `messages:read`, `messages:send` | Slack/Discord/Telegram/WhatsApp |
+| `data-files` | Official OAuth / read-only DB role | `files:read/write`, `data:read/write` | Drive/Sheets/databases |
+| `payments` | Restricted API key | `payments:read`, `payments:write` | commerce (always owner-gated) |
+
+The catalog spans code, social, communication, DNS, cloud/deploy,
+stores, data/files and payments from the start — the application
+surface Morpheus coordinates. It is an official-permission contract,
+not any assistant's private access or model: every connector needs the
+owner's grant plus a worker agent that actually runs it.
 
 ```bash
 PYTHONPATH=src python3 -m morpheus connectors

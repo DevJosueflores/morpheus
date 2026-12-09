@@ -4,6 +4,24 @@ Black-and-white, zero dependencies: history via JSON, live updates via
 Server-Sent Events (EventSource), posting via fetch.
 """
 
+import json as _json
+
+from .personas import PERSONAS as _PERSONAS
+
+_PERSONA_OPTIONS = "\n".join(
+    f'    <option value="{key}">{spec["name"]}'
+    f'{" (padrão)" if key == "morpheus" else ""}'
+    f' — {spec["equalization"]}</option>'
+    for key, spec in _PERSONAS.items())
+_PERSONAS_JS = _json.dumps({
+    **{k: {"name": v["name"], "gender": v["gender"], "rate": v["rate"],
+           "pitch": v["pitch"], "greeting": v["greeting"],
+           "voice_hints": v["voice_hints"]}
+       for k, v in _PERSONAS.items()},
+    "custom": {"name": "Morpheus", "gender": "any", "rate": 1, "pitch": 1,
+               "greeting": "Olá!", "voice_hints": []},
+}, ensure_ascii=False)
+
 CHAT_HTML = """<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -36,15 +54,27 @@ CHAT_HTML = """<!DOCTYPE html>
 </head>
 <body>
 <header>
+  <div style="display:flex;align-items:center;gap:16px;max-width:820px;margin:0 auto">
+  <svg width="72" height="72" viewBox="0 0 100 100" role="img" aria-label="Mascote Morpheus">
+    <circle cx="50" cy="54" r="34" fill="#2B1D16" stroke="#fff" stroke-width="2"/>
+    <path d="M28 34 Q20 14 34 22 Q40 26 36 38 Z" fill="#7C5CFF"/>
+    <path d="M72 34 Q80 14 66 22 Q60 26 64 38 Z" fill="#7C5CFF"/>
+    <circle cx="38" cy="50" r="6" fill="#fff"/><circle cx="62" cy="50" r="6" fill="#fff"/>
+    <circle cx="38" cy="51" r="3" fill="#14A08C"/><circle cx="62" cy="51" r="3" fill="#14A08C"/>
+    <path d="M40 64 Q50 72 60 64" stroke="#8FE3D0" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="30" cy="62" r="6" fill="#FF9E9E" opacity=".85"/><circle cx="70" cy="62" r="6" fill="#FF9E9E" opacity=".85"/><circle cx="14" cy="54" r="5" fill="#FFD166"/><circle cx="86" cy="54" r="5" fill="#FFD166"/>
+    <circle cx="50" cy="10" r="4" fill="#FFD166"/>
+  </svg>
+  <div>
   <h1 id="personaTitle">MORPHEUS</h1>
-  <p>Agente central da comunidade de IAs — peça um site, um APK ou um app de iPhone: Morpheus detalha, delega aos
+  <p>Agente central da comunidade de IAs — peça qualquer criação dentro das diretrizes: Morpheus detalha, delega aos
      agentes especialistas e entrega o artefato pronto.</p>
+  </div></div>
 </header>
 <div id="status">conectando…</div>
 <div id="voicebar" style="text-align:center;padding:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center">
   <label>Persona <select id="personaSelect">
-    <option value="morpheus">Morpheus (padrão)</option>
-    <option value="lucy">Lucy (voz feminina)</option>
+__PERSONA_OPTIONS__
     <option value="custom">Nome personalizado…</option>
   </select></label>
   <input id="personaName" placeholder="nome da persona" style="display:none;width:150px">
@@ -97,14 +127,11 @@ const personaName = document.getElementById('personaName');
 const voiceSelect = document.getElementById('voiceSelect');
 const voiceRate = document.getElementById('voiceRate');
 const voicePitch = document.getElementById('voicePitch');
-// Persona presets: Morpheus is the default central agent; Lucy prefers a
-// female voice; custom lets each person name their agent. The choice is
-// a display/voice persona — the project and central agent stay Morpheus.
-const PERSONAS = {
-  morpheus: {name: 'Morpheus', gender: 'any', greeting: 'Olá, eu sou o Morpheus.'},
-  lucy: {name: 'Lucy', gender: 'female', greeting: 'Olá, eu sou a Lucy.'},
-  custom: {name: 'Morpheus', gender: 'any', greeting: 'Olá!'},
-};
+// Persona menu: Morpheus (chief, default), Lucy, Débora, Flávia,
+// Carolina, Verônica, Renan, Carlos, Lupe, Diogo — each with its own
+// natural voice equalization — plus a custom name. The choice is a
+// display/voice persona; the project and central agent stay Morpheus.
+const PERSONAS = __PERSONAS_JS__;
 let persona = {...PERSONAS.morpheus, key: 'morpheus', voiceURI: '',
                rate: 1, pitch: 1, lang: 'pt-BR'};
 try {
@@ -144,6 +171,16 @@ function voiceScore(v) {
   for (const bad of ['espeak', 'robot', 'compact', 'eloquence', 'festival'])
     if (name.includes(bad)) score -= 60;
   if (!v.localService) score += 10;
+  for (const hint of (persona.voice_hints || []))
+    if (name.includes(hint)) score += 30;
+  if (persona.gender === 'male') {
+    for (const m of ['male', 'masculina', 'antonio', 'antônio', 'daniel',
+                     'felipe'])
+      if (name.includes(m)) score += 50;
+    for (const f of ['female', 'feminina', 'francisca', 'maria', 'luciana',
+                     'camila', 'fernanda'])
+      if (name.includes(f)) score -= 50;
+  }
   if (persona.gender === 'female') {
     for (const f of ['female', 'feminina', 'francisca', 'maria', 'luciana',
                      'camila', 'fernanda', 'vitoria', 'vitória'])
@@ -199,6 +236,8 @@ personaSelect.addEventListener('change', () => {
   const preset = PERSONAS[personaSelect.value];
   persona = {...persona, ...preset, key: personaSelect.value,
              voiceURI: ''};
+  voiceRate.value = preset.rate || 1;
+  voicePitch.value = preset.pitch || 1;
   if (persona.key === 'custom' && personaName.value.trim())
     persona.name = personaName.value.trim();
   applyPersona(); refreshVoices(); savePersona();
@@ -265,3 +304,6 @@ document.getElementById('form').addEventListener('submit', async e => {
 </body>
 </html>
 """
+
+CHAT_HTML = (CHAT_HTML.replace("__PERSONA_OPTIONS__", _PERSONA_OPTIONS)
+             .replace("__PERSONAS_JS__", _PERSONAS_JS))

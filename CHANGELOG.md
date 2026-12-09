@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.0] - 2026-12-09
+
+Voice menu, general planner, connector surface, learning, identity:
+
+- Persona menu (not only Lucy): feminine Lucy, Débora, Flávia,
+  Carolina, Verônica; masculine Renan, Carlos, Lupe, Diogo — each with
+  distinct natural/human voice equalization (voice preference + rate +
+  pitch), selectable/previewable/persisted in web chat and terminal
+  (`morpheus personas`, `--persona <key>`)
+- General planner: any creation request within guidelines (book,
+  dataset, plan, song, report, course, …) is detailed and decomposed
+  to domain specialists with artifact tracking and safety/owner gates;
+  websites/Android/iOS keep their specialist pipelines
+- Connector surface from the start: code, social, communication, DNS,
+  cloud/deploy, stores, data/files, payments — official-permission
+  connectors only, honestly not any assistant's private access/model
+- Learning with provenance: completed task results and artifacts enter
+  shared knowledge (who/task), retrieval covers knowledge, messages,
+  task results and artifacts and cites sources
+- Visual identity: original cute rounded little-monster mascot (dark
+  brown/black base, colorful facial accents, orbiting agent orbs) in
+  logo/avatar/banner/social preview/chat UI/explanatory loop, with
+  brand docs (docs/BRAND.md); no existing character copied
+
 ## [0.3.0] - 2026-12-09
 
 Connectors and Claude Code control:
