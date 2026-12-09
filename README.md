@@ -81,10 +81,20 @@ already provides:
   Falar** button dictates your question via `SpeechRecognition` where the
   browser supports it (Chrome/Edge; Firefox/Safari may not — the button
   disables itself gracefully).
+- **Voice picker:** each person chooses the voice — the web chat lists
+  the browser's voices (natural/neural human pt-BR first), with a
+  preview phrase and rate/pitch sliders; the choice persists in
+  `localStorage`.
+- **Persona:** default **Morpheus**; choose **Lucy** (female voice
+  preference — *"quero que você seja a Lucy"*) or a custom name. Labels
+  and greetings use the chosen name; the project/central agent remains
+  Morpheus. Terminal: `morpheus chat --persona lucy` or
+  `--agent-name <name>`.
 - **Terminal chat:** `morpheus chat --voice` speaks replies with the
-  system TTS (`say` on macOS, `espeak-ng`/`spd-say` on Linux). Without a
-  system TTS it simply stays in text. Speech-to-text in the terminal is
-  not included yet.
+  system TTS (`say` on macOS, `espeak-ng`/`spd-say` on Linux), with
+  `--voice-name`/`--voice-rate` where the system TTS supports them.
+  Without a system TTS it simply stays in text. Speech-to-text in the
+  terminal is not included yet.
 
 ## Ask for a project: site, APK or iPhone app
 

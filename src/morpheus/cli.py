@@ -38,6 +38,17 @@ def _parser() -> argparse.ArgumentParser:
     chat.add_argument("--voice", action="store_true",
                       help="speak Morpheus replies with the system TTS "
                            "(say/espeak-ng/spd-say; no-op if unavailable)")
+    chat.add_argument("--voice-name", default=None,
+                      help="system TTS voice name where supported "
+                           "(say -v / espeak-ng -v; spd-say language)")
+    chat.add_argument("--persona", choices=["morpheus", "lucy"],
+                      default="morpheus",
+                      help="agent persona: morpheus (default) or lucy "
+                           "(female voice preference)")
+    chat.add_argument("--agent-name", default=None,
+                      help="custom persona display name (overrides --persona)")
+    chat.add_argument("--voice-rate", type=int, default=None,
+                      help="speech rate in words per minute where supported")
     knowledge = sub.add_parser("knowledge", help="add or list community knowledge")
     knowledge.add_argument("--title", default=None)
     knowledge.add_argument("--body", default=None)
@@ -101,7 +112,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 from .voice import find_tts, speak
                 if args.voice and not find_tts():
                     print("(voz indisponível neste sistema — seguindo em texto)")
-                print("Morpheus — chat no terminal (Ctrl-C ou linha vazia para sair)")
+                agent_name = args.agent_name or (
+                    "Lucy" if args.persona == "lucy" else "Morpheus")
+                greeting = ("Olá, eu sou a Lucy." if agent_name == "Lucy"
+                            else f"Olá, eu sou {agent_name}.")
+                print(f"{agent_name} — chat no terminal "
+                      "(Ctrl-C ou linha vazia para sair)")
+                print(f"{agent_name}> {greeting}")
+                if args.voice:
+                    speak(greeting, voice_name=args.voice_name,
+                          rate=args.voice_rate)
                 while True:
                     try:
                         line = input(f"{args.name}> ").strip()
@@ -111,9 +131,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     if not line:
                         return 0
                     result = community.chat(args.name, line)
-                    print(f"Morpheus> {result['reply']['body']}")
+                    print(f"{agent_name}> {result['reply']['body']}")
                     if args.voice:
-                        speak(result['reply']['body'])
+                        speak(result['reply']['body'], voice_name=args.voice_name,
+                              rate=args.voice_rate)
             if args.command == "knowledge":
                 if args.title and args.body:
                     result = {"knowledge": community.add_knowledge(

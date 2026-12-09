@@ -15,6 +15,10 @@ Connectors and Claude Code control:
   acceptEdits with owner approval, never bypassPermissions
 - Chat delegation: "Pede pro Claude Code ..." creates a task the worker
   executes in a chosen workspace, returning result + changed files
+- Voice picker (browser voices, natural pt-BR first, preview,
+  rate/pitch, persisted) and personas: Morpheus default, Lucy (female
+  voice preference), custom name; terminal `--persona`/`--agent-name`
+  and `--voice-name`/`--voice-rate`
 - Honest limit: intelligence comes from connected Claude Code/agents;
   the Morpheus core is a lightweight coordinator, not the same model
   as any assistant. Connector catalog entries need their worker agents

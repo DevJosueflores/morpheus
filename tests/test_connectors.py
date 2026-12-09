@@ -132,3 +132,25 @@ class ClaudeCodeAdapterTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VoicePersonaTest(unittest.TestCase):
+    def test_web_voice_picker_and_personas(self):
+        from morpheus.chat_page import CHAT_HTML
+        for marker in ("personaSelect", "Lucy", "voiceSelect",
+                       "voicePreview", "voiceRate", "voicePitch",
+                       "localStorage", "morpheus.persona",
+                       "Olá, eu sou a Lucy", "personaName"):
+            self.assertIn(marker, CHAT_HTML)
+
+    def test_terminal_voice_name_and_rate(self):
+        from unittest import mock
+        from morpheus import voice
+        with mock.patch.object(voice.shutil, "which",
+                               return_value="/usr/bin/espeak-ng"), \
+             mock.patch.object(voice.subprocess, "Popen") as popen:
+            self.assertTrue(voice.speak("olá", voice_name="pt-br+f3",
+                                        rate=150))
+            args = popen.call_args[0][0]
+            self.assertIn("pt-br+f3", args)
+            self.assertIn("150", args)

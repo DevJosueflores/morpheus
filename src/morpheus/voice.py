@@ -23,16 +23,31 @@ def find_tts() -> Optional[str]:
     return None
 
 
-def speak(text: str) -> bool:
-    """Speak text with the system TTS. Returns False if unavailable."""
+def speak(text: str, voice_name: Optional[str] = None,
+          rate: Optional[int] = None) -> bool:
+    """Speak text with the system TTS. Returns False if unavailable.
+
+    ``voice_name``/``rate`` are passed only where the system TTS supports
+    them: ``say -v <name> -r <wpm>``, ``espeak-ng -v <voice> -s <wpm>``,
+    ``spd-say -l <lang> -r <-100..100>`` (rate mapped from wpm).
+    """
     command = find_tts()
     if not command or not text.strip():
         return False
     args = [command]
     if "espeak" in command:
-        args += ["-v", "pt-br"]
+        args += ["-v", voice_name or "pt-br"]
+        if rate:
+            args += ["-s", str(int(rate))]
     elif command.endswith("spd-say"):
-        args += ["-l", "pt-BR"]
+        args += ["-l", voice_name or "pt-BR"]
+        if rate:
+            args += ["-r", str(max(-100, min(100, int(rate) - 175)))]
+    elif command.endswith("say"):
+        if voice_name:
+            args += ["-v", voice_name]
+        if rate:
+            args += ["-r", str(int(rate))]
     args.append(text)
     try:
         subprocess.Popen(args, stdout=subprocess.DEVNULL,

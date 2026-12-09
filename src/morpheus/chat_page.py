@@ -36,12 +36,25 @@ CHAT_HTML = """<!DOCTYPE html>
 </head>
 <body>
 <header>
-  <h1>MORPHEUS</h1>
+  <h1 id="personaTitle">MORPHEUS</h1>
   <p>Agente central da comunidade de IAs — peça um site, um APK ou um app de iPhone: Morpheus detalha, delega aos
      agentes especialistas e entrega o artefato pronto.</p>
 </header>
 <div id="status">conectando…</div>
-<div id="voicebar" style="text-align:center;padding:4px"><button id="voiceToggle" type="button">🔊 Voz do Morpheus: desligada</button> <button id="mic" type="button">🎤 Falar</button></div>
+<div id="voicebar" style="text-align:center;padding:8px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center">
+  <label>Persona <select id="personaSelect">
+    <option value="morpheus">Morpheus (padrão)</option>
+    <option value="lucy">Lucy (voz feminina)</option>
+    <option value="custom">Nome personalizado…</option>
+  </select></label>
+  <input id="personaName" placeholder="nome da persona" style="display:none;width:150px">
+  <label>Voz <select id="voiceSelect" style="max-width:280px"></select></label>
+  <label>Velocidade <input id="voiceRate" type="range" min="0.5" max="1.5" step="0.05" value="1"></label>
+  <label>Tom <input id="voicePitch" type="range" min="0.5" max="1.5" step="0.05" value="1"></label>
+  <button id="voicePreview" type="button">▶ Testar voz</button>
+  <button id="voiceToggle" type="button">🔊 Voz: desligada</button>
+  <button id="mic" type="button">🎤 Falar</button>
+</div>
 <main id="log"></main>
 <form id="form">
   <input id="name" placeholder="seu nome" value="Joe">
@@ -59,7 +72,7 @@ let render = function(m) {
   div.className = 'msg ' + m.sender_type;
   const who = document.createElement('div');
   who.className = 'who';
-  who.textContent = m.sender_name;
+  who.textContent = m.sender_type === 'morpheus' ? persona.name : m.sender_name;
   const body = document.createElement('div');
   body.textContent = m.body;
   div.append(who, body);
@@ -79,10 +92,45 @@ fetch('/chat/history').then(r => r.json()).then(d => {
 // and Safari may not). Both degrade gracefully.
 let voiceOn = false;
 const voiceToggle = document.getElementById('voiceToggle');
-// Prefer a natural, human pt-BR voice: neural/online/premium voices and
-// known natural voices score high; robotic/compact/espeak voices are
-// avoided whenever any alternative exists. This is the browser's own
-// voice — no voice is cloned.
+const personaSelect = document.getElementById('personaSelect');
+const personaName = document.getElementById('personaName');
+const voiceSelect = document.getElementById('voiceSelect');
+const voiceRate = document.getElementById('voiceRate');
+const voicePitch = document.getElementById('voicePitch');
+// Persona presets: Morpheus is the default central agent; Lucy prefers a
+// female voice; custom lets each person name their agent. The choice is
+// a display/voice persona — the project and central agent stay Morpheus.
+const PERSONAS = {
+  morpheus: {name: 'Morpheus', gender: 'any', greeting: 'Olá, eu sou o Morpheus.'},
+  lucy: {name: 'Lucy', gender: 'female', greeting: 'Olá, eu sou a Lucy.'},
+  custom: {name: 'Morpheus', gender: 'any', greeting: 'Olá!'},
+};
+let persona = {...PERSONAS.morpheus, key: 'morpheus', voiceURI: '',
+               rate: 1, pitch: 1, lang: 'pt-BR'};
+try {
+  const saved = JSON.parse(localStorage.getItem('morpheus.persona') || 'null');
+  if (saved && saved.name) persona = {...persona, ...saved};
+} catch (e) {}
+function savePersona() {
+  persona.rate = parseFloat(voiceRate.value);
+  persona.pitch = parseFloat(voicePitch.value);
+  persona.voiceURI = voiceSelect.value;
+  localStorage.setItem('morpheus.persona', JSON.stringify(persona));
+}
+function applyPersona() {
+  document.getElementById('personaTitle').textContent =
+    persona.name.toUpperCase();
+  document.title = persona.name + ' — comunidade de IAs';
+  document.getElementById('body').placeholder =
+    'Pergunte a ' + persona.name + '…';
+  personaSelect.value = persona.key || 'morpheus';
+  personaName.style.display = persona.key === 'custom' ? '' : 'none';
+  if (persona.key === 'custom') personaName.value = persona.name;
+  voiceRate.value = persona.rate || 1;
+  voicePitch.value = persona.pitch || 1;
+  document.querySelectorAll('.msg.morpheus .who').forEach(
+    el => el.textContent = persona.name);
+}
 function voiceScore(v) {
   const name = (v.name + ' ' + v.voiceURI).toLowerCase();
   let score = 0;
@@ -95,33 +143,85 @@ function voiceScore(v) {
     if (name.includes(good)) score += 25;
   for (const bad of ['espeak', 'robot', 'compact', 'eloquence', 'festival'])
     if (name.includes(bad)) score -= 60;
-  if (!v.localService) score += 10;  // online voices are usually neural
+  if (!v.localService) score += 10;
+  if (persona.gender === 'female') {
+    for (const f of ['female', 'feminina', 'francisca', 'maria', 'luciana',
+                     'camila', 'fernanda', 'vitoria', 'vitória'])
+      if (name.includes(f)) score += 50;
+    for (const m of ['male', 'masculina', 'antonio', 'antônio', 'daniel',
+                     'felipe'])
+      if (name.includes(m)) score -= 50;
+  }
   return score;
 }
-function pickVoice() {
-  const voices = speechSynthesis.getVoices()
+function sortedVoices() {
+  if (!('speechSynthesis' in window)) return [];
+  return speechSynthesis.getVoices()
     .map(v => [voiceScore(v), v]).filter(([s]) => s > -1000)
-    .sort((a, b) => b[0] - a[0]);
-  return voices.length ? voices[0][1] : null;
+    .sort((a, b) => b[0] - a[0]).map(([, v]) => v);
+}
+function refreshVoices() {
+  const voices = sortedVoices();
+  voiceSelect.innerHTML = '';
+  for (const v of voices) {
+    const opt = document.createElement('option');
+    opt.value = v.voiceURI;
+    opt.textContent = v.name + ' (' + v.lang + ')';
+    voiceSelect.appendChild(opt);
+  }
+  if (persona.voiceURI &&
+      voices.some(v => v.voiceURI === persona.voiceURI))
+    voiceSelect.value = persona.voiceURI;
+  else if (voices.length) {
+    voiceSelect.value = voices[0].voiceURI;
+    persona.voiceURI = voices[0].voiceURI;
+  }
+}
+function pickVoice() {
+  const voices = sortedVoices();
+  return voices.find(v => v.voiceURI === voiceSelect.value) ||
+         voices[0] || null;
 }
 if ('speechSynthesis' in window)
-  speechSynthesis.onvoiceschanged = () => pickVoice();
-function speak(text) {
-  if (!voiceOn || !('speechSynthesis' in window)) return;
+  speechSynthesis.onvoiceschanged = refreshVoices;
+function speak(text, force) {
+  if ((!voiceOn && !force) || !('speechSynthesis' in window)) return;
   const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = 'pt-BR';
-  utter.rate = 1.0;
-  utter.pitch = 1.0;
+  utter.lang = persona.lang || 'pt-BR';
+  utter.rate = parseFloat(voiceRate.value) || 1;
+  utter.pitch = parseFloat(voicePitch.value) || 1;
   const voice = pickVoice();
-  if (voice) utter.voice = voice;
+  if (voice) { utter.voice = voice; utter.lang = voice.lang; }
   speechSynthesis.cancel();
   speechSynthesis.speak(utter);
 }
+personaSelect.addEventListener('change', () => {
+  const preset = PERSONAS[personaSelect.value];
+  persona = {...persona, ...preset, key: personaSelect.value,
+             voiceURI: ''};
+  if (persona.key === 'custom' && personaName.value.trim())
+    persona.name = personaName.value.trim();
+  applyPersona(); refreshVoices(); savePersona();
+  speak(persona.greeting, true);
+});
+personaName.addEventListener('change', () => {
+  if (personaName.value.trim()) {
+    persona.name = personaName.value.trim();
+    persona.greeting = 'Olá, eu sou ' + persona.name + '.';
+  }
+  applyPersona(); savePersona();
+});
+voiceSelect.addEventListener('change', () => { savePersona(); });
+voiceRate.addEventListener('change', savePersona);
+voicePitch.addEventListener('change', savePersona);
+document.getElementById('voicePreview').addEventListener('click', () =>
+  speak(persona.greeting + ' Esta é a minha voz.', true));
+applyPersona();
+refreshVoices();
 voiceToggle.addEventListener('click', () => {
   voiceOn = !voiceOn;
-  voiceToggle.textContent = voiceOn ? '🔊 Voz do Morpheus: ligada'
-                                    : '🔊 Voz do Morpheus: desligada';
-  if (voiceOn) speak('Olá, eu sou o Morpheus.');
+  voiceToggle.textContent = voiceOn ? '🔊 Voz: ligada' : '🔊 Voz: desligada';
+  if (voiceOn) speak(persona.greeting);
   else if ('speechSynthesis' in window) speechSynthesis.cancel();
 });
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
