@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import __version__
 from .chat_page import CHAT_HTML
+from .claude_code import ClaudeCodeAdapter
 from .core import Community
 from .errors import CommunityError, NotFoundError, ValidationError
 
@@ -250,6 +251,26 @@ def make_server(
             if method == "GET" and project_match:
                 return 200, {"project": community.get_project(
                     int(project_match.group(1)))}
+
+            if method == "GET" and path == "/connectors":
+                return 200, {"connectors": community.list_connectors()}
+
+            if method == "GET" and path == "/claude-code/status":
+                return 200, {"claude_code": ClaudeCodeAdapter().status()}
+
+            grant = re.match(r"^/connectors/([a-z0-9-]+)/grant$", path)
+            if method == "POST" and grant:
+                data = self._body()
+                return 201, {"grant": community.grant_connector(
+                    grant.group(1), data.get("granted_by", ""),
+                    scopes=data.get("scopes"),
+                    account_label=data.get("account_label", ""),
+                    credential_ref=data.get("credential_ref", ""))}
+
+            revoke = re.match(r"^/connectors/grants/(\d+)/revoke$", path)
+            if method == "POST" and revoke:
+                return 200, {"grant": community.revoke_connector(
+                    int(revoke.group(1)))}
 
             raise NotFoundError(f"no such route: {method} {path}")
 

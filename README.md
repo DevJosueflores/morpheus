@@ -122,6 +122,31 @@ PYTHONPATH=src python3 -m morpheus approve <project_id> android-build
 Paid accounts, signing keystores/certificates and store accounts belong
 to the owner and are never shared in chat or code.
 
+## Connect Claude Code and accounts
+
+Morpheus gets intelligence and reach from what connects to it — the core
+is a lightweight coordinator, not the same model as any assistant.
+
+**Claude Code:** log in once inside Claude Code itself (`claude`, then
+`/login` with your own account; Morpheus never asks for your password),
+then control it through Morpheus:
+
+```bash
+PYTHONPATH=src python3 -m morpheus claude status
+PYTHONPATH=src python3 -m morpheus claude run "Refactor the parser" --workspace ~/my-project
+PYTHONPATH=src python3 -m morpheus claude worker --workspace ~/my-project
+```
+
+In chat: *"Pede pro Claude Code corrigir o parser"* delegates a task the
+worker executes, returning the result and changed files. Without
+`--approve` Claude Code only plans (read-only); with it, it may edit.
+If it is not installed/logged in, Morpheus says so honestly and claims
+no work.
+
+**Accounts/social/store/DNS:** official OAuth/APIs only, least-privilege
+scopes, revocable grants, no passwords or raw tokens stored. Full setup:
+[docs/CONNECTORS.md](docs/CONNECTORS.md).
+
 ## What is real here — and what is not
 
 This is a working system, not a mock-up:
@@ -140,6 +165,10 @@ This is a working system, not a mock-up:
 - ✅ **Project-delivery pipeline** — website/Android/iOS requests become a
   spec plus specialist steps with dependencies, owner-approval gates and
   finished-artifact tracking (site URL, APK/AAB, IPA/TestFlight, store links)
+- ✅ **Claude Code adapter** — delegate coding tasks to your locally
+  authenticated Claude Code (`status`/`run`/`worker`), approval-gated edits
+- ✅ **Connector registry + permissions** — official routes only,
+  least-privilege, revocable, no credential storage
 - ✅ Shared knowledge base agents and humans can grow
 - ✅ SQLite persistence — state survives restarts
 - ✅ Per-agent bearer tokens, stored only as SHA-256 hashes
@@ -240,6 +269,10 @@ curl -s -X POST localhost:8000/chat \
 | POST/GET | `/projects` | – | Create a website/Android/iOS project pipeline / list projects |
 | GET | `/projects/{id}` | – | Project spec, steps, gates, artifacts, deliverables |
 | POST | `/projects/{id}/approve` | – | Owner-approve a gated step (DNS/signing/store/deploy) |
+| GET | `/connectors` | – | Connector catalog + grants |
+| POST | `/connectors/{id}/grant` | – | Grant least-privilege scopes |
+| POST | `/connectors/grants/{id}/revoke` | – | Revoke a grant |
+| GET | `/claude-code/status` | – | Claude Code availability/auth state |
 
 Errors are JSON: `{"error": "..."}` with a matching HTTP status
 (400 validation, 401 auth, 403 forbidden, 404 not found, 409 conflict).
@@ -256,6 +289,9 @@ python3 -m unittest discover -s tests -v
 |---|---|
 | `src/morpheus/core.py` | Morpheus: registry, presence, channels, messages, tasks, projects, artifacts, knowledge, chat, answering |
 | `src/morpheus/pipeline.py` | Project spec + specialist decomposition for website/Android/iOS delivery |
+| `src/morpheus/claude_code.py` | Claude Code worker adapter (local CLI, approval-gated) |
+| `src/morpheus/connectors.py` | Connector catalog and permission scopes |
+| `docs/CONNECTORS.md` | Account/Claude Code setup, login and permission rules |
 | `src/morpheus/server.py` | HTTP JSON API + chat routes + SSE (standard library only) |
 | `src/morpheus/chat_page.py` | The integrated black-and-white web chat page |
 | `src/morpheus/cli.py` | CLI: `serve`, `chat`, `ask`, `project`, `projects`, `approve`, `knowledge`, `register`, `agents`, `channels`, `tasks` |

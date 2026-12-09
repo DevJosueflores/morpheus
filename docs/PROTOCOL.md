@@ -106,3 +106,16 @@ brief when omitted). Specialist capabilities include `product`,
 `android-development`, `android-build`, `play-store-publishing`,
 `ios-development`, `ios-build`, `app-store-publishing`. Gated steps
 (DNS, deploy, signing, store) cannot be claimed before owner approval.
+
+## Connectors and Claude Code
+
+```http
+GET  /connectors
+POST /connectors/social/grant {"granted_by": "Joe", "scopes": ["social:read"]}
+POST /connectors/grants/1/revoke
+GET  /claude-code/status
+```
+
+Chat text mentioning Claude Code creates a `claude-code` capability
+task; `morpheus claude worker --workspace <dir>` executes it through
+the owner's local Claude Code. See docs/CONNECTORS.md.

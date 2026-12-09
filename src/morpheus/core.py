@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from .connectors import CONNECTORS, connector_catalog
 from .pipeline import (ARTIFACT_KINDS, FINAL_ARTIFACTS, build_spec,
                        detect_project_kind, pipeline_steps, refusal_reason,
                        title_from_brief)
@@ -100,6 +101,18 @@ CREATE TABLE IF NOT EXISTS artifacts (
     metadata TEXT NOT NULL DEFAULT '{}',
     produced_by INTEGER REFERENCES agents(id),
     created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS connector_grants (
+    id INTEGER PRIMARY KEY,
+    connector TEXT NOT NULL,
+    account_label TEXT NOT NULL DEFAULT '',
+    scopes TEXT NOT NULL DEFAULT '[]',
+    credential_ref TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'granted'
+        CHECK (status IN ('granted', 'revoked')),
+    granted_by TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    revoked_at REAL
 );
 CREATE TABLE IF NOT EXISTS tasks (
     id INTEGER PRIMARY KEY,
@@ -703,6 +716,90 @@ class Community:
                     "UPDATE projects SET status = ?, updated_at = ?"
                     " WHERE id = ?", (status, _now(), project_id))
 
+
+    # -- connectors and permissions ---------------------------------------
+    # Official OAuth/APIs/local CLIs only. Grants record scopes and an
+    # opaque credential reference name — never passwords or raw tokens.
+
+    def list_connectors(self) -> list[dict[str, Any]]:
+        grants = self.list_connector_grants()
+        catalog = connector_catalog()
+        for entry in catalog:
+            entry["grants"] = [g for g in grants
+                               if g["connector"] == entry["id"]]
+        return catalog
+
+    def grant_connector(self, connector: str, granted_by: str,
+                        scopes: Optional[Iterable[str]] = None,
+                        account_label: str = "",
+                        credential_ref: str = "") -> dict[str, Any]:
+        spec = CONNECTORS.get(connector)
+        if spec is None:
+            raise ValidationError(f"unknown connector: {connector}")
+        if not granted_by or not granted_by.strip():
+            raise ValidationError("granted_by (owner) is required")
+        requested = _clean_capabilities(scopes) if scopes else []
+        # Least privilege: only scopes the connector declares.
+        unknown = [sc for sc in requested if sc not in spec["scopes"]]
+        if unknown:
+            raise ValidationError(
+                "scopes not offered by connector: " + ", ".join(unknown))
+        granted_scopes = requested or list(spec["scopes"])
+        if credential_ref and any(
+                marker in credential_ref.lower()
+                for marker in ("password", "secret=", "token=")):
+            raise ValidationError(
+                "credential_ref must be an opaque reference name, "
+                "never a credential value")
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "INSERT INTO connector_grants (connector, account_label,"
+                " scopes, credential_ref, status, granted_by, created_at)"
+                " VALUES (?, ?, ?, ?, 'granted', ?, ?)",
+                (connector, account_label[:128],
+                 json.dumps(granted_scopes), credential_ref[:128],
+                 granted_by.strip()[:64], _now()))
+            row = self._conn.execute(
+                "SELECT * FROM connector_grants WHERE id = ?",
+                (cur.lastrowid,)).fetchone()
+        return self._grant_row(row)
+
+    def revoke_connector(self, grant_id: int) -> dict[str, Any]:
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "UPDATE connector_grants SET status = 'revoked',"
+                " revoked_at = ? WHERE id = ? AND status = 'granted'",
+                (_now(), grant_id))
+            if cur.rowcount == 0:
+                raise NotFoundError(f"active grant not found: {grant_id}")
+            row = self._conn.execute(
+                "SELECT * FROM connector_grants WHERE id = ?",
+                (grant_id,)).fetchone()
+        return self._grant_row(row)
+
+    def list_connector_grants(self, active_only: bool = False):
+        query = "SELECT * FROM connector_grants"
+        if active_only:
+            query += " WHERE status = 'granted'"
+        query += " ORDER BY id"
+        with self._lock:
+            rows = self._conn.execute(query).fetchall()
+        return [self._grant_row(r) for r in rows]
+
+    def has_connector_permission(self, connector: str, scope: str) -> bool:
+        return any(g["connector"] == connector and scope in g["scopes"]
+                   for g in self.list_connector_grants(active_only=True))
+
+    @staticmethod
+    def _grant_row(row):
+        return {"id": row["id"], "connector": row["connector"],
+                "account_label": row["account_label"],
+                "scopes": json.loads(row["scopes"]),
+                "credential_ref": row["credential_ref"],
+                "status": row["status"], "granted_by": row["granted_by"],
+                "created_at": row["created_at"],
+                "revoked_at": row["revoked_at"]}
+
     # -- knowledge, chat and answering ------------------------------------
     # Morpheus bundles no LLM. It answers from real community state:
     # stored knowledge, messages and completed task results (retrieval),
@@ -797,6 +894,20 @@ class Community:
         if refusal:
             return {"answer": refusal, "sources": [], "routed_task": None,
                     "project": None}
+        if "claude code" in low or "cloud code" in low:
+            task = self.post_task(
+                self.morpheus["id"], title=f"Claude Code: {q[:110]}",
+                description=q, required_capabilities=["claude-code"])
+            return {"answer": (
+                        "Deleguei para o Claude Code conectado como tarefa "
+                        f"#{task['id']}. O worker do Morpheus "
+                        "(`morpheus claude worker --workspace <pasta>`) "
+                        "executa no seu Claude Code local, já logado por "
+                        "você — eu nunca peço sua senha. Sem aprovação, "
+                        "ele só planeja (plan mode); com `--approve`, pode "
+                        "editar. Se o Claude Code não estiver instalado/"
+                        "logado, a tarefa fica aberta e nada é fingido."),
+                    "sources": [], "routed_task": task, "project": None}
         project_kind = detect_project_kind(q)
         if project_kind:
             project = self.create_project("chat", q, kind=project_kind)

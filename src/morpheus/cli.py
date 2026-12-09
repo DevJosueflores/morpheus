@@ -57,6 +57,29 @@ def _parser() -> argparse.ArgumentParser:
     approve.add_argument("project_id", type=int)
     approve.add_argument("step")
     approve.add_argument("--approver", default="Joe")
+    sub.add_parser("connectors", help="list connectors and grants")
+    grant = sub.add_parser("grant", help="grant a connector (least privilege)")
+    grant.add_argument("connector")
+    grant.add_argument("--scope", action="append", default=[])
+    grant.add_argument("--account", default="")
+    grant.add_argument("--credential-ref", default="",
+                       help="opaque reference name only, never a secret")
+    grant.add_argument("--by", default="Joe")
+    revoke = sub.add_parser("revoke", help="revoke a connector grant")
+    revoke.add_argument("grant_id", type=int)
+    claude = sub.add_parser(
+        "claude", help="Claude Code adapter: status, run, worker")
+    claude_sub = claude.add_subparsers(dest="claude_command", required=True)
+    claude_sub.add_parser("status", help="detect CLI availability/auth state")
+    run = claude_sub.add_parser("run", help="delegate a prompt to Claude Code")
+    run.add_argument("prompt")
+    run.add_argument("--workspace", default=".")
+    run.add_argument("--approve", action="store_true",
+                     help="allow edits (default: plan mode, read-only)")
+    worker = claude_sub.add_parser(
+        "worker", help="execute one matching Morpheus task via Claude Code")
+    worker.add_argument("--workspace", default=".")
+    worker.add_argument("--approve", action="store_true")
     tasks = sub.add_parser("tasks", help="list tasks")
     tasks.add_argument("--status", choices=["open", "claimed", "completed"],
                        default=None)
@@ -112,6 +135,27 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             elif args.command == "approve":
                 result = {"project": community.approve_project_step(
                     args.project_id, args.step, args.approver)}
+            elif args.command == "connectors":
+                result = {"connectors": community.list_connectors()}
+            elif args.command == "grant":
+                result = {"grant": community.grant_connector(
+                    args.connector, args.by, scopes=args.scope or None,
+                    account_label=args.account,
+                    credential_ref=args.credential_ref)}
+            elif args.command == "revoke":
+                result = {"grant": community.revoke_connector(args.grant_id)}
+            elif args.command == "claude":
+                from .claude_code import ClaudeCodeAdapter, run_worker_once
+                adapter = ClaudeCodeAdapter()
+                if args.claude_command == "status":
+                    result = {"claude_code": adapter.status()}
+                elif args.claude_command == "run":
+                    result = {"claude_code": adapter.run_task(
+                        args.prompt, args.workspace, approved=args.approve)}
+                else:
+                    result = {"worker": run_worker_once(
+                        community, adapter, args.workspace,
+                        approved=args.approve)}
             elif args.command == "agents":
                 result = {"agents": community.list_agents()}
             elif args.command == "channels":

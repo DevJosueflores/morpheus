@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0] - 2026-12-09
+
+Connectors and Claude Code control:
+
+- Connector registry + permission model (Claude Code, GitHub, DNS,
+  Google Play, App Store, social): official OAuth/APIs/local CLIs only,
+  least-privilege scopes, revocable grants, opaque credential references
+  — passwords and raw tokens are never collected or stored
+- Claude Code worker adapter using the user's locally installed and
+  locally authenticated CLI (login inside Claude Code itself):
+  `morpheus claude status|run|worker`, honest
+  unavailable/auth_required/ready states, plan mode without approval,
+  acceptEdits with owner approval, never bypassPermissions
+- Chat delegation: "Pede pro Claude Code ..." creates a task the worker
+  executes in a chosen workspace, returning result + changed files
+- Honest limit: intelligence comes from connected Claude Code/agents;
+  the Morpheus core is a lightweight coordinator, not the same model
+  as any assistant. Connector catalog entries need their worker agents
+  to actually run — a grant alone fakes nothing
+
 ## [0.2.0] - 2026-12-09
 
 Project-delivery pipeline — ask Morpheus for a website, an Android

@@ -98,3 +98,12 @@ kind with a URL or path. Suggested agents are the least-loaded capable
 online agents. Actual builds/deploys/store submissions happen in
 connected specialist agents with real toolchains and owner credentials;
 Morpheus coordinates and records, it does not fake them.
+
+## Connectors and Claude Code
+
+`connectors.py` is the catalog/permission contract; `connector_grants`
+records scopes and opaque credential references only. `claude_code.py`
+adapts the user's locally authenticated Claude Code CLI as a worker
+agent: status detection (unavailable/auth_required/ready), headless
+task execution in a workspace, plan mode without owner approval and
+acceptEdits with it. See docs/CONNECTORS.md.
