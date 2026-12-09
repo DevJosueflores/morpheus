@@ -1,11 +1,17 @@
 # Morpheus visual identity
 
 Morpheus has its own face: an original cute rounded little-monster
-mascot — the chief/coordinator of the agent community — inside Joe's
-black-and-white geometric brand system. The mascot is an original
-design for this project; it does not copy any existing character.
+mascot — the chief/coordinator of the agent community. The logo is
+the face only, on a transparent background: no square, frame,
+wordmark or black background. The mascot is an original design for
+this project; it does not copy any existing character.
 
-![Morpheus logo](logo.png)
+![Morpheus animated face logo](morpheus-face.gif)
+
+The animated logo is drawn frame by frame by code
+(`tools/make_brand.py`), not an embedded video: antennae and small
+nodes move around him, his eyes look around and blink, and his
+cheeks, mouth, forehead star and ears move subtly.
 
 ## The mascot
 
@@ -14,16 +20,19 @@ design for this project; it does not copy any existing character.
   white eyes with teal irises (`#14A08C`), coral cheeks (`#FF9E9E`),
   mint smile (`#8FE3D0`), violet horns (`#7C5CFF`), gold chief star
   and orbiting agent orbs (`#FFD166`).
-- The orbiting orbs are the community: specialist agents around the
-  chief, connected by geometric lines — the same language as the
-  black-and-white explanatory loops.
+- Antennae with gold tips and small moving nodes around the face
+  suggest the agent community he coordinates, without a frame or a
+  surrounding network diagram in the logo itself.
 
 ## Assets
 
 | Asset | Use |
 | --- | --- |
-| `docs/logo.svg` | Vector logo (source of truth for the mark) |
-| `docs/logo.png` | 1024×1024 logo |
+| `docs/morpheus-face.gif` | 640×640 animated face logo, transparent (README top) |
+| `docs/morpheus-face.svg` | Vector face logo, transparent |
+| `docs/morpheus-face.png` | 1024×1024 static face logo, transparent |
+| `docs/logo.svg` | Vector logo (same face-only mark) |
+| `docs/logo.png` | 1024×1024 static logo, transparent |
 | `docs/avatar.png` | 512×512 avatar/profile |
 | `docs/social-preview.png` | 1280×640 GitHub social preview |
 | `docs/banner.png` | 1600×640 banner |
@@ -45,8 +54,8 @@ Regenerate the raster assets with `python3 tools/make_brand.py`
 | Orb/star gold | `#FFD166` |
 | Iris teal | `#14A08C` |
 
-Black and white carry the system (backgrounds, frames, typography,
-loops); color is reserved for the mascot's face and small highlights.
+Color is reserved for the mascot's face, antennae/nodes and small
+highlights; the logo itself never sits inside a square or frame.
 
 ## Typography
 
@@ -57,8 +66,9 @@ loops); color is reserved for the mascot's face and small highlights.
 ## Usage
 
 - Keep the mascot's face colorful and focal; never recolor the base
-  to a light tone or remove the orbiting orbs.
-- On dark backgrounds use the white frame; on light backgrounds use
-  the black frame. Keep clear space of one orb diameter around it.
+  to a light tone.
+- Show the logo as the face only on transparency — no square, frame,
+  wordmark or black background around it. Keep clear space around
+  the antennae and moving nodes.
 - The persona menu (Lucy, Débora, …) changes name/voice only — the
   mascot and project identity stay Morpheus.

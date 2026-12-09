@@ -28,6 +28,8 @@ class PersonaMenuTest(unittest.TestCase):
             self.assertIn(name, CHAT_HTML)
         self.assertIn("Mascote Morpheus", CHAT_HTML)
         self.assertIn("#2B1D16", CHAT_HTML)  # dark brown face base
+        self.assertIn("m-blink", CHAT_HTML)  # eyes blink/look in chat
+        self.assertIn("m-node", CHAT_HTML)  # antennae/nodes move
 
 
 class GeneralPlannerTest(unittest.TestCase):
@@ -96,3 +98,15 @@ class LearningTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BrandAssetsTest(unittest.TestCase):
+    def test_readme_top_is_animated_face_only_gif(self):
+        root = Path(__file__).resolve().parents[1]
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("docs/morpheus-face.gif", readme.splitlines()[1])
+        gif = (root / "docs" / "morpheus-face.gif").read_bytes()
+        self.assertTrue(gif.startswith(b"GIF89a"))
+        # One graphic-control extension per animation frame.
+        self.assertGreaterEqual(gif.count(b"\x21\xf9"), 20)
+        self.assertIn(b"NETSCAPE2.0", gif)  # loops forever

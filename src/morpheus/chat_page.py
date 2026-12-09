@@ -50,20 +50,47 @@ CHAT_HTML = """<!DOCTYPE html>
   button { background: #111; color: #fff; border: 2px solid #111;
            padding: 10px 18px; font-size: 15px; cursor: pointer; }
   #status { text-align: center; font-size: 12px; padding: 6px; }
+  .m-eye { transform-box: fill-box; transform-origin: center;
+           animation: m-blink 3.4s infinite; }
+  .m-pupil { animation: m-look 3.4s infinite; }
+  .m-node { animation: m-bob 2.2s ease-in-out infinite alternate; }
+  .m-star { transform-box: fill-box; transform-origin: center;
+            animation: m-twinkle 2.6s ease-in-out infinite alternate; }
+  .m-cheek { animation: m-cheek 2.6s ease-in-out infinite alternate; }
+  @keyframes m-blink { 0%, 42%, 50%, 88%, 96%, 100% { transform: scaleY(1); }
+                       46%, 92% { transform: scaleY(.08); } }
+  @keyframes m-look { 0%, 100% { transform: translate(0, 0); }
+                      25% { transform: translate(-1.6px, -.6px); }
+                      55% { transform: translate(1.6px, .4px); }
+                      80% { transform: translate(.4px, 1px); } }
+  @keyframes m-bob { from { transform: translateY(-1.5px); }
+                     to { transform: translateY(1.5px); } }
+  @keyframes m-twinkle { from { transform: rotate(-10deg) scale(.9); }
+                         to { transform: rotate(10deg) scale(1.12); } }
+  @keyframes m-cheek { from { opacity: .7; } to { opacity: 1; } }
 </style>
 </head>
 <body>
 <header>
   <div style="display:flex;align-items:center;gap:16px;max-width:820px;margin:0 auto">
   <svg width="72" height="72" viewBox="0 0 100 100" role="img" aria-label="Mascote Morpheus">
-    <circle cx="50" cy="54" r="34" fill="#2B1D16" stroke="#fff" stroke-width="2"/>
+    <path d="M40 26 Q36 12 31 8" stroke="#14A08C" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M60 26 Q64 12 69 8" stroke="#14A08C" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <circle class="m-node" cx="30" cy="7" r="3.5" fill="#FFD166"/>
+    <circle class="m-node" cx="70" cy="7" r="3.5" fill="#FFD166"/>
+    <circle class="m-node" cx="8" cy="46" r="2.5" fill="#8FE3D0"/>
+    <circle class="m-node" cx="92" cy="46" r="2.5" fill="#FF9E9E"/>
     <path d="M28 34 Q20 14 34 22 Q40 26 36 38 Z" fill="#7C5CFF"/>
     <path d="M72 34 Q80 14 66 22 Q60 26 64 38 Z" fill="#7C5CFF"/>
-    <circle cx="38" cy="50" r="6" fill="#fff"/><circle cx="62" cy="50" r="6" fill="#fff"/>
-    <circle cx="38" cy="51" r="3" fill="#14A08C"/><circle cx="62" cy="51" r="3" fill="#14A08C"/>
+    <circle cx="50" cy="54" r="34" fill="#2B1D16" stroke="#fff" stroke-width="2"/>
+    <g class="m-eye"><circle cx="38" cy="50" r="6" fill="#fff"/>
+      <g class="m-pupil"><circle cx="38" cy="51" r="3" fill="#14A08C"/></g></g>
+    <g class="m-eye"><circle cx="62" cy="50" r="6" fill="#fff"/>
+      <g class="m-pupil"><circle cx="62" cy="51" r="3" fill="#14A08C"/></g></g>
     <path d="M40 64 Q50 72 60 64" stroke="#8FE3D0" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <circle cx="30" cy="62" r="6" fill="#FF9E9E" opacity=".85"/><circle cx="70" cy="62" r="6" fill="#FF9E9E" opacity=".85"/><circle cx="14" cy="54" r="5" fill="#FFD166"/><circle cx="86" cy="54" r="5" fill="#FFD166"/>
-    <circle cx="50" cy="10" r="4" fill="#FFD166"/>
+    <circle class="m-cheek" cx="30" cy="62" r="6" fill="#FF9E9E"/>
+    <circle class="m-cheek" cx="70" cy="62" r="6" fill="#FF9E9E"/>
+    <polygon class="m-star" points="50,28 52,34 58,34 53,38 55,44 50,40 45,44 47,38 42,34 48,34" fill="#FFD166"/>
   </svg>
   <div>
   <h1 id="personaTitle">MORPHEUS</h1>

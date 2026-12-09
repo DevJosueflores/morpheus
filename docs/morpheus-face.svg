@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Morpheus face">
+  <!-- Face-only logo on a transparent background: no square, frame,
+       wordmark or surrounding node network. -->
+  <polygon points="72,72 52,18 94,52" fill="#7C5CFF" stroke="#0a0a0a" stroke-width="2"/>
+  <polygon points="128,72 148,18 106,52" fill="#7C5CFF" stroke="#0a0a0a" stroke-width="2"/>
+  <circle cx="100" cy="112" r="68" fill="#2B1D16" stroke="#fff" stroke-width="3"/>
+  <circle cx="61" cy="136" r="14" fill="#FF9E9E" opacity="0.9"/>
+  <circle cx="139" cy="136" r="14" fill="#FF9E9E" opacity="0.9"/>
+  <ellipse cx="76" cy="102" rx="12" ry="15" fill="#fff"/>
+  <ellipse cx="124" cy="102" rx="12" ry="15" fill="#fff"/>
+  <circle cx="76" cy="105" r="6" fill="#14A08C"/>
+  <circle cx="124" cy="105" r="6" fill="#14A08C"/>
+  <circle cx="76" cy="105" r="2.5" fill="#0a0a0a"/>
+  <circle cx="124" cy="105" r="2.5" fill="#0a0a0a"/>
+  <path d="M77 133 Q100 154 123 133" stroke="#8FE3D0" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <polygon points="100,61 104,71 115,71 106,78 109,89 100,82 91,89 94,78 85,71 96,71" fill="#FFD166" stroke="#0a0a0a"/>
+</svg>

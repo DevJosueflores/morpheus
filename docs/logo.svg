@@ -1,27 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Morpheus mascot">
-  <rect width="200" height="200" rx="24" fill="#0a0a0a"/>
-  <rect x="8" y="8" width="184" height="184" rx="18" fill="none" stroke="#fff" stroke-width="3"/>
-  <!-- orbiting agent orbs -->
-  <g stroke="#5a5a5a" stroke-width="2">
-    <line x1="100" y1="92" x2="100" y2="30"/><line x1="100" y1="92" x2="154" y2="61"/>
-    <line x1="100" y1="92" x2="154" y2="123"/><line x1="100" y1="92" x2="100" y2="154"/>
-    <line x1="100" y1="92" x2="46" y2="123"/><line x1="100" y1="92" x2="46" y2="61"/>
-  </g>
-  <g fill="#FFD166" stroke="#0a0a0a" stroke-width="2">
-    <circle cx="100" cy="30" r="7"/><circle cx="154" cy="61" r="7"/>
-    <circle cx="154" cy="123" r="7"/><circle cx="100" cy="154" r="7"/>
-    <circle cx="46" cy="123" r="7"/><circle cx="46" cy="61" r="7"/>
-  </g>
-  <!-- horns -->
-  <polygon points="75,63 62,34 93,54" fill="#7C5CFF" stroke="#0a0a0a" stroke-width="2"/>
-  <polygon points="125,63 138,34 107,54" fill="#7C5CFF" stroke="#0a0a0a" stroke-width="2"/>
-  <!-- colorful face: the focal point -->
-  <circle cx="100" cy="92" r="40" fill="#2B1D16" stroke="#fff" stroke-width="3"/>
-  <circle cx="77" cy="106" r="8" fill="#FF9E9E" opacity="0.85"/>
-  <circle cx="123" cy="106" r="8" fill="#FF9E9E" opacity="0.85"/>
-  <ellipse cx="86" cy="86" rx="7" ry="9" fill="#fff"/><ellipse cx="114" cy="86" rx="7" ry="9" fill="#fff"/>
-  <circle cx="86" cy="88" r="3.5" fill="#14A08C"/><circle cx="114" cy="88" r="3.5" fill="#14A08C"/>
-  <path d="M86 104 Q100 116 114 104" stroke="#8FE3D0" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <polygon points="100,58 103,65 110,65 105,70 107,77 100,73 93,77 95,70 90,65 97,65" fill="#FFD166" stroke="#0a0a0a"/>
-  <text x="100" y="182" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="17" letter-spacing="3" fill="#fff">MORPHEUS</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Morpheus face">
+  <!-- Face-only logo on a transparent background: no square, frame,
+       wordmark or surrounding node network. -->
+  <polygon points="72,72 52,18 94,52" fill="#7C5CFF" stroke="#0a0a0a" stroke-width="2"/>
+  <polygon points="128,72 148,18 106,52" fill="#7C5CFF" stroke="#0a0a0a" stroke-width="2"/>
+  <circle cx="100" cy="112" r="68" fill="#2B1D16" stroke="#fff" stroke-width="3"/>
+  <circle cx="61" cy="136" r="14" fill="#FF9E9E" opacity="0.9"/>
+  <circle cx="139" cy="136" r="14" fill="#FF9E9E" opacity="0.9"/>
+  <ellipse cx="76" cy="102" rx="12" ry="15" fill="#fff"/>
+  <ellipse cx="124" cy="102" rx="12" ry="15" fill="#fff"/>
+  <circle cx="76" cy="105" r="6" fill="#14A08C"/>
+  <circle cx="124" cy="105" r="6" fill="#14A08C"/>
+  <circle cx="76" cy="105" r="2.5" fill="#0a0a0a"/>
+  <circle cx="124" cy="105" r="2.5" fill="#0a0a0a"/>
+  <path d="M77 133 Q100 154 123 133" stroke="#8FE3D0" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <polygon points="100,61 104,71 115,71 106,78 109,89 100,82 91,89 94,78 85,71 96,71" fill="#FFD166" stroke="#0a0a0a"/>
 </svg>

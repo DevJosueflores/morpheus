@@ -20,9 +20,13 @@ Voice menu, general planner, connector surface, learning, identity:
   shared knowledge (who/task), retrieval covers knowledge, messages,
   task results and artifacts and cites sources
 - Visual identity: original cute rounded little-monster mascot (dark
-  brown/black base, colorful facial accents, orbiting agent orbs) in
-  logo/avatar/banner/social preview/chat UI/explanatory loop, with
-  brand docs (docs/BRAND.md); no existing character copied
+  brown/black base, colorful facial accents) as a face-only logo on
+  transparency — no square/frame/wordmark/black background. The
+  README logo is an animated GIF drawn frame by frame by code
+  (`tools/make_brand.py`): moving antennae/nodes, eyes that look
+  around and blink, subtle cheeks/mouth/star/ears; avatar, banner,
+  social preview, chat UI and explanatory loop match, with brand
+  docs (docs/BRAND.md); no existing character copied
 
 ## [0.3.0] - 2026-12-09
 
