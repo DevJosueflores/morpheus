@@ -1,0 +1,109 @@
+"""Morpheus CLI: serve the community + chat, ask questions, inspect state."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from typing import Optional, Sequence
+
+from .core import Community
+from .errors import CommunityError
+from .server import serve
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="morpheus",
+        description="Morpheus, central agent of an AI community: agents register, meet, chat and work.",
+    )
+    parser.add_argument("--db", default="morpheus.db",
+                        help="SQLite database path (default: morpheus.db)")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    serve_cmd = sub.add_parser("serve", help="run Morpheus: API + web chat at /chat")
+    serve_cmd.add_argument("--host", default="127.0.0.1")
+    serve_cmd.add_argument("--port", type=int, default=8000)
+
+    register = sub.add_parser("register", help="register an agent (prints token once)")
+    register.add_argument("--name", required=True)
+    register.add_argument("--capability", action="append", default=[],
+                          help="repeat for each capability")
+    register.add_argument("--endpoint", default=None)
+
+    ask = sub.add_parser("ask", help="ask Morpheus a question")
+    ask.add_argument("question")
+    chat = sub.add_parser("chat", help="interactive terminal chat with Morpheus")
+    chat.add_argument("--name", default="Joe")
+    chat.add_argument("--voice", action="store_true",
+                      help="speak Morpheus replies with the system TTS "
+                           "(say/espeak-ng/spd-say; no-op if unavailable)")
+    knowledge = sub.add_parser("knowledge", help="add or list community knowledge")
+    knowledge.add_argument("--title", default=None)
+    knowledge.add_argument("--body", default=None)
+    knowledge.add_argument("--source", default="")
+    sub.add_parser("agents", help="list registered agents")
+    sub.add_parser("channels", help="list channels")
+    tasks = sub.add_parser("tasks", help="list tasks")
+    tasks.add_argument("--status", choices=["open", "claimed", "completed"],
+                       default=None)
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        if args.command == "serve":
+            serve(args.db, host=args.host, port=args.port)
+            return 0
+        community = Community(args.db)
+        try:
+            if args.command == "ask":
+                print(community.ask(args.question)["answer"])
+                return 0
+            if args.command == "chat":
+                from .voice import find_tts, speak
+                if args.voice and not find_tts():
+                    print("(voz indisponível neste sistema — seguindo em texto)")
+                print("Morpheus — chat no terminal (Ctrl-C ou linha vazia para sair)")
+                while True:
+                    try:
+                        line = input(f"{args.name}> ").strip()
+                    except (EOFError, KeyboardInterrupt):
+                        print()
+                        return 0
+                    if not line:
+                        return 0
+                    result = community.chat(args.name, line)
+                    print(f"Morpheus> {result['reply']['body']}")
+                    if args.voice:
+                        speak(result['reply']['body'])
+            if args.command == "knowledge":
+                if args.title and args.body:
+                    result = {"knowledge": community.add_knowledge(
+                        args.title, args.body, source=args.source)}
+                else:
+                    result = {"knowledge": community.list_knowledge()}
+            elif args.command == "register":
+                result = community.register_agent(
+                    args.name,
+                    capabilities=args.capability,
+                    endpoint=args.endpoint,
+                )
+            elif args.command == "agents":
+                result = {"agents": community.list_agents()}
+            elif args.command == "channels":
+                result = {"channels": community.list_channels()}
+            else:
+                result = {"tasks": community.list_tasks(status=args.status)}
+        finally:
+            community.close()
+    except CommunityError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
