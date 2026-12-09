@@ -120,6 +120,9 @@ class BrandAssetsTest(unittest.TestCase):
                            "avatar.png", "social-preview.png"):
                 self.assertNotIn(f"]({static})", text, f"{md}: {static}")
                 self.assertNotIn(f'src="docs/{static}"', text)
+        # Loop is tall enough that DESIGN/DNS never touch Morpheus's head.
+        loop = (root / "docs" / "architecture-loop.gif").read_bytes()
+        self.assertGreaterEqual(int.from_bytes(loop[8:10], "little"), 680)
         # Loop and banner are animated GIFs (many frames, loop forever).
         for name in ("architecture-loop.gif", "banner.gif"):
             gif = (root / "docs" / name).read_bytes()

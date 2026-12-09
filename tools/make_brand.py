@@ -276,16 +276,18 @@ def save_animated_banner(path, frames=36, duration=75):
                    duration=duration, loop=0, optimize=True)
 
 
-def loop_frame(step, phase, face_t=0.0, w=960, h=540):
+def loop_frame(step, phase, face_t=0.0, w=960, h=680):
     img = Image.new("RGB", (w, h), BLACK)
     d = ImageDraw.Draw(img)
-    d.text((w // 2, 50), "MORPHEUS", font=font("DejaVuSans-Bold.ttf", 34),
+    d.text((w // 2, 30), "MORPHEUS", font=font("DejaVuSans-Bold.ttf", 30),
            fill=WHITE, anchor="mm")
-    center = (w // 2, 262)
+    center = (w // 2, 318)
     positions = []
     for i, name in enumerate(AGENTS):
         a = math.radians(i * 60 - 90)
-        pos = (center[0] + 330 * math.cos(a), center[1] + 130 * math.sin(a))
+        # Tall ellipse: DESIGN (top) and DNS (bottom) stay well clear of
+        # the head/ears/antennae in every frame (never touching it).
+        pos = (center[0] + 330 * math.cos(a), center[1] + 208 * math.sin(a))
         positions.append(pos)
         d.line([center, pos], fill=(110, 110, 110), width=2)
     active = positions[step % len(positions)]
@@ -295,8 +297,8 @@ def loop_frame(step, phase, face_t=0.0, w=960, h=540):
     d.ellipse([px - 9, py - 9, px + 9, py + 9], fill=ORB)
     # The center is the same living face as the logo: antennae/nodes
     # move, eyes look around and blink, cheeks/mouth/star/ears move.
-    face = animated_face_frame(face_t, size=290)
-    img.paste(face, (center[0] - 145, center[1] - 158), face)
+    face = animated_face_frame(face_t, size=250)
+    img.paste(face, (center[0] - 125, center[1] - 135), face)
     d = ImageDraw.Draw(img)
     for i, (pos, name) in enumerate(zip(positions, AGENTS)):
         hl = i == step % len(positions)
@@ -304,8 +306,8 @@ def loop_frame(step, phase, face_t=0.0, w=960, h=540):
                   fill=WHITE if hl else BLACK, outline=WHITE, width=3)
         d.text(pos, name, font=font("DejaVuSans-Bold.ttf", 15),
                fill=BLACK if hl else WHITE, anchor="mm")
-    d.rectangle([110, 452, w - 110, 502], fill=WHITE)
-    d.text((w // 2, 477), STEPS[step],
+    d.rectangle([110, 606, w - 110, 656], fill=WHITE)
+    d.text((w // 2, 631), STEPS[step],
            font=font("DejaVuSans-Bold.ttf", 23), fill=BLACK, anchor="mm")
     return img
 
