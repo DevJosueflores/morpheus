@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import re
 import secrets
 import sqlite3
@@ -156,6 +157,67 @@ def _clean_capabilities(capabilities: Optional[Iterable[str]]) -> list[str]:
         if value not in cleaned:
             cleaned.append(value)
     return cleaned
+
+
+_TOKEN_RE = re.compile(r"[a-zà-ÿ0-9]+")
+_STOPWORDS = {"o", "a", "os", "as", "de", "do", "da", "em", "no", "na", "que",
+              "é", "e", "um", "uma", "para", "por", "como", "qual", "quais",
+              "the", "is", "are", "what", "how", "why", "when", "where", "who",
+              "to", "of", "in", "on", "for", "and", "or", "me", "you", "i"}
+_MIN_SIMILARITY = 0.2
+
+
+def _tokenize(text: str) -> list[str]:
+    """Lowercase word tokens without stopwords, with light plural folding."""
+    tokens: list[str] = []
+    for token in _TOKEN_RE.findall(str(text).lower()):
+        if token in _STOPWORDS or len(token) <= 2:
+            continue
+        if len(token) > 3 and token.endswith("s"):
+            token = token[:-1]
+        tokens.append(token)
+    return tokens
+
+
+def _idf(documents: list[list[str]]):
+    """Smoothed inverse document frequency over the corpus."""
+    total = len(documents)
+    seen: dict[str, int] = {}
+    for tokens in documents:
+        for term in set(tokens):
+            seen[term] = seen.get(term, 0) + 1
+    return lambda term: math.log((total + 1) / (seen.get(term, 0) + 1)) + 1.0
+
+
+def _tfidf_vector(tokens: list[str], idf) -> dict[str, float]:
+    """L2-normalized sublinear tf-idf vector for one document or query."""
+    counts: dict[str, int] = {}
+    for term in tokens:
+        counts[term] = counts.get(term, 0) + 1
+    vector = {term: (1 + math.log(count)) * idf(term)
+              for term, count in counts.items()}
+    norm = math.sqrt(sum(weight * weight for weight in vector.values()))
+    return ({term: weight / norm for term, weight in vector.items()}
+            if norm else {})
+
+
+def _cosine_scores(query_tokens: list[str],
+                   documents: list[tuple[Any, list[str]]]) -> dict[Any, float]:
+    """Cosine similarity of the query against each (key, tokens) document."""
+    idf = _idf([tokens for _, tokens in documents])
+    query = _tfidf_vector(query_tokens, idf)
+    if not query:
+        return {}
+    scores: dict[Any, float] = {}
+    for key, tokens in documents:
+        doc = _tfidf_vector(tokens, idf)
+        if len(query) <= len(doc):
+            scores[key] = sum(weight * doc.get(term, 0.0)
+                              for term, weight in query.items())
+        else:
+            scores[key] = sum(weight * query.get(term, 0.0)
+                              for term, weight in doc.items())
+    return scores
 
 
 class Community:
@@ -550,12 +612,10 @@ class Community:
                     ref = artifact_row.get("url") or artifact_row.get("path")
                     body = (body + f"\nArtifact ({artifact_row['kind']}): "
                             f"{ref}").strip()
-                with self._conn:
-                    self._conn.execute(
-                        "INSERT INTO knowledge (title, body, source,"
-                        " added_by, created_at) VALUES (?, ?, ?, ?, ?)",
-                        (f"Learned: {task['title']}"[:200], body,
-                         f"task:{task_id} by {agent_name}", agent_id, now))
+                self.add_knowledge(
+                    f"Learned: {task['title']}"[:200], body,
+                    source=f"task:{task_id} by {agent_name}",
+                    agent_id=agent_id)
             done = self._task(task_id)
             done["artifact"] = artifact_row
             return done
@@ -826,14 +886,35 @@ class Community:
                       agent_id: Optional[int] = None) -> dict[str, Any]:
         if not title.strip() or not body.strip():
             raise ValidationError("knowledge title and body are required")
+        title, body = title.strip(), body.strip()
         with self._lock, self._conn:
+            duplicate = self._duplicate_knowledge_row(title, body)
+            if duplicate is not None:
+                entry = dict(duplicate)
+                entry["deduplicated"] = True
+                return entry
             cur = self._conn.execute(
                 "INSERT INTO knowledge (title, body, source, added_by, created_at)"
                 " VALUES (?, ?, ?, ?, ?)",
-                (title.strip(), body.strip(), source or "", agent_id, _now()))
+                (title, body, source or "", agent_id, _now()))
             row = self._conn.execute(
                 "SELECT * FROM knowledge WHERE id = ?", (cur.lastrowid,)).fetchone()
         return dict(row)
+
+    @staticmethod
+    def _knowledge_fingerprint(title: str, body: str) -> tuple[str, ...]:
+        """Order-insensitive token fingerprint used for exact deduplication."""
+        return tuple(sorted(_tokenize(f"{title} {body}")))
+
+    def _duplicate_knowledge_row(self, title: str, body: str):
+        fingerprint = self._knowledge_fingerprint(title, body)
+        if not fingerprint:
+            return None
+        for row in self._conn.execute("SELECT * FROM knowledge ORDER BY id"):
+            if (self._knowledge_fingerprint(row["title"], row["body"])
+                    == fingerprint):
+                return row
+        return None
 
     def list_knowledge(self, limit: int = 50) -> list[dict[str, Any]]:
         with self._lock:
@@ -841,6 +922,85 @@ class Community:
                 "SELECT * FROM knowledge ORDER BY id DESC LIMIT ?",
                 (max(1, min(int(limit), 500)),)).fetchall()
         return [dict(r) for r in rows]
+
+    def delete_knowledge(self, entry_id: int) -> dict[str, Any]:
+        """Remove one knowledge entry (curation)."""
+        entry_id = int(entry_id)
+        with self._lock, self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM knowledge WHERE id = ?", (entry_id,)).fetchone()
+            if row is None:
+                raise NotFoundError(f"knowledge not found: {entry_id}")
+            self._conn.execute(
+                "DELETE FROM knowledge WHERE id = ?", (entry_id,))
+        return dict(row)
+
+    def merge_knowledge(self, entry_id: int, into_id: int) -> dict[str, Any]:
+        """Fold one knowledge entry into another, keeping both provenances."""
+        if entry_id is None or into_id is None:
+            raise ValidationError("both knowledge ids are required")
+        entry_id, into_id = int(entry_id), int(into_id)
+        if entry_id == into_id:
+            raise ValidationError("cannot merge a knowledge entry into itself")
+        with self._lock, self._conn:
+            source = self._conn.execute(
+                "SELECT * FROM knowledge WHERE id = ?", (entry_id,)).fetchone()
+            target = self._conn.execute(
+                "SELECT * FROM knowledge WHERE id = ?", (into_id,)).fetchone()
+            if source is None:
+                raise NotFoundError(f"knowledge not found: {entry_id}")
+            if target is None:
+                raise NotFoundError(f"knowledge not found: {into_id}")
+            body = target["body"]
+            if source["body"].strip() and source["body"].strip() not in body:
+                body = (body + "\n\n" + source["body"].strip()).strip()
+            provenance = [s for s in (target["source"], source["source"]) if s]
+            merged_source = " · ".join(dict.fromkeys(provenance))
+            self._conn.execute(
+                "UPDATE knowledge SET body = ?, source = ? WHERE id = ?",
+                (body, merged_source, into_id))
+            self._conn.execute(
+                "DELETE FROM knowledge WHERE id = ?", (entry_id,))
+            row = self._conn.execute(
+                "SELECT * FROM knowledge WHERE id = ?", (into_id,)).fetchone()
+        return dict(row)
+
+    def duplicate_knowledge(self,
+                           threshold: float = 0.9) -> list[dict[str, Any]]:
+        """Near-duplicate knowledge pairs, highest similarity first.
+
+        Read-only curation report: a human or owner tool decides what to
+        merge with ``merge_knowledge``.
+        """
+        threshold = max(0.0, min(float(threshold), 1.0))
+        with self._lock:
+            rows = [dict(row) for row in self._conn.execute(
+                "SELECT * FROM knowledge ORDER BY id")]
+        if len(rows) < 2:
+            return []
+        documents = [(row["id"], _tokenize(f"{row['title']} {row['body']}"))
+                     for row in rows]
+        idf = _idf([tokens for _, tokens in documents])
+        vectors = {key: _tfidf_vector(tokens, idf)
+                   for key, tokens in documents}
+        by_id = {row["id"]: row for row in rows}
+        ids = [row["id"] for row in rows]
+        pairs: list[dict[str, Any]] = []
+        for position, left in enumerate(ids):
+            for right in ids[position + 1:]:
+                left_vec, right_vec = vectors[left], vectors[right]
+                if len(left_vec) <= len(right_vec):
+                    score = sum(weight * right_vec.get(term, 0.0)
+                                for term, weight in left_vec.items())
+                else:
+                    score = sum(weight * left_vec.get(term, 0.0)
+                                for term, weight in right_vec.items())
+                if score >= threshold:
+                    pairs.append({"similarity": round(score, 4),
+                                  "keep": by_id[left],
+                                  "duplicate": by_id[right]})
+        pairs.sort(key=lambda pair: -pair["similarity"])
+        return pairs
 
     def chat_history(self, after: int = 0, limit: int = 100) -> list[dict[str, Any]]:
         with self._lock:
@@ -987,17 +1147,10 @@ class Community:
                       "resposta.")
         return {"answer": answer, "sources": [], "routed_task": task}
 
-    _STOP = {"o", "a", "os", "as", "de", "do", "da", "em", "no", "na", "que",
-             "é", "e", "um", "uma", "para", "por", "como", "qual", "quais",
-             "the", "is", "are", "what", "how", "why", "when", "where", "who",
-             "to", "of", "in", "on", "for", "and", "or", "me", "you", "i"}
-
     def _retrieve(self, question: str, limit: int = 3) -> list[dict[str, Any]]:
-        terms = {t for t in re.findall(r"[a-zà-ÿ0-9]+", question.lower())
-                 if t not in self._STOP and len(t) > 2}
-        if not terms:
+        query = _tokenize(question)
+        if not query:
             return []
-        scored: list[tuple[int, dict[str, Any]]] = []
         with self._lock:
             docs = []
             for r in self._conn.execute(
@@ -1027,17 +1180,17 @@ class Community:
                      for r in self._conn.execute(
                          "SELECT id, task_id, kind, url, path"
                          " FROM artifacts").fetchall()]
-        for doc in docs:
-            words = set(re.findall(r"[a-zà-ÿ0-9]+",
-                                   f"{doc['title']} {doc['body']}".lower()))
-            score = len(terms & words)
-            if score:
-                scored.append((score, doc))
-        scored.sort(key=lambda item: -item[0])
-        # Require a meaningful overlap so weak matches are not dressed
-        # up as answers.
-        return [doc for score, doc in scored[:limit]
-                if score >= min(2, len(terms))]
+        # Semantic retrieval: tf-idf cosine similarity, so rare topic
+        # terms outweigh common words and long documents do not win by
+        # repetition alone.
+        tokens = [(index, _tokenize(f"{doc['title']} {doc['body']}"))
+                  for index, doc in enumerate(docs)]
+        scores = _cosine_scores(query, tokens)
+        ranked = sorted(scores.items(), key=lambda item: -item[1])
+        # Require a meaningful similarity so weak matches are not
+        # dressed up as answers.
+        return [docs[index] for index, score in ranked[:limit]
+                if score >= _MIN_SIMILARITY]
 
     @staticmethod
     def _capability_for(low: str) -> Optional[str]:

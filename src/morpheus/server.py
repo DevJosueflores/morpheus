@@ -20,6 +20,7 @@ _TASK_ACTION = re.compile(r"^/tasks/(\d+)/(claim|complete)$")
 _CHANNEL_JOIN = re.compile(r"^/channels/([a-z0-9][a-z0-9_-]*)/join$")
 _PROJECT = re.compile(r"^/projects/(\d+)$")
 _PROJECT_APPROVE = re.compile(r"^/projects/(\d+)/approve$")
+_KNOWLEDGE_ACTION = re.compile(r"^/knowledge/(\d+)/(delete|merge)$")
 
 
 def make_server(
@@ -197,6 +198,22 @@ def make_server(
                     source=data.get("source", ""),
                     agent_id=self._agent()["id"])
                 return 201, {"knowledge": entry}
+
+            if method == "GET" and path == "/knowledge/duplicates":
+                threshold = float(query.get("threshold", "0.8"))
+                return 200, {"duplicates":
+                             community.duplicate_knowledge(threshold)}
+
+            knowledge_action = _KNOWLEDGE_ACTION.match(path)
+            if method == "POST" and knowledge_action:
+                self._agent()  # curation is an authenticated agent action
+                entry_id = int(knowledge_action.group(1))
+                if knowledge_action.group(2) == "delete":
+                    return 200, {"knowledge":
+                                 community.delete_knowledge(entry_id)}
+                data = self._body()
+                return 200, {"knowledge": community.merge_knowledge(
+                    entry_id, data.get("into"))}
 
             if method == "POST" and path == "/tasks":
                 data = self._body()
