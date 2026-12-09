@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+- Living face everywhere: the explanatory loop's center, banner,
+  SVG logo and web chat now carry the same Morpheus animation as the
+  README logo (moving antennae/nodes, eyes looking around and
+  blinking, subtle cheeks/mouth/star/ears), all code-generated with
+  no square/frame. Static face files remain only where a platform
+  requires a still image (avatar, GitHub social preview) and are not
+  displayed in the README/docs.
+
 ## [0.4.0] - 2026-12-09
 
 Voice menu, general planner, connector surface, learning, identity:

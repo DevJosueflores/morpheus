@@ -110,3 +110,28 @@ class BrandAssetsTest(unittest.TestCase):
         # One graphic-control extension per animation frame.
         self.assertGreaterEqual(gif.count(b"\x21\xf9"), 20)
         self.assertIn(b"NETSCAPE2.0", gif)  # loops forever
+
+    def test_every_displayed_face_is_animated(self):
+        root = Path(__file__).resolve().parents[1]
+        # No static face image is displayed in README/docs.
+        for md in [root / "README.md", *sorted((root / "docs").glob("*.md"))]:
+            text = md.read_text(encoding="utf-8")
+            for static in ("logo.png", "morpheus-face.png", "banner.png",
+                           "avatar.png", "social-preview.png"):
+                self.assertNotIn(f"]({static})", text, f"{md}: {static}")
+                self.assertNotIn(f'src="docs/{static}"', text)
+        # Loop and banner are animated GIFs (many frames, loop forever).
+        for name in ("architecture-loop.gif", "banner.gif"):
+            gif = (root / "docs" / name).read_bytes()
+            self.assertTrue(gif.startswith(b"GIF89a"), name)
+            self.assertGreaterEqual(gif.count(b"\x21\xf9"), 20, name)
+            self.assertIn(b"NETSCAPE2.0", gif, name)
+        # SVG logos and the web chat face animate in code.
+        for name in ("morpheus-face.svg", "logo.svg"):
+            svg = (root / "docs" / name).read_text(encoding="utf-8")
+            self.assertIn("@keyframes", svg, name)
+            self.assertIn("antenna", svg, name)
+        chat = (root / "src" / "morpheus" / "chat_page.py").read_text(
+            encoding="utf-8")
+        for cls in ("m-antenna", "m-ear", "m-mouth", "m-eye", "m-node"):
+            self.assertIn(cls, chat)

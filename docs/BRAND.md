@@ -29,14 +29,19 @@ cheeks, mouth, forehead star and ears move subtly.
 | Asset | Use |
 | --- | --- |
 | `docs/morpheus-face.gif` | 640×640 animated face logo, transparent (README top) |
-| `docs/morpheus-face.svg` | Vector face logo, transparent |
-| `docs/morpheus-face.png` | 1024×1024 static face logo, transparent |
-| `docs/logo.svg` | Vector logo (same face-only mark) |
-| `docs/logo.png` | 1024×1024 static logo, transparent |
-| `docs/avatar.png` | 512×512 avatar/profile |
-| `docs/social-preview.png` | 1280×640 GitHub social preview |
-| `docs/banner.png` | 1600×640 banner |
-| `docs/architecture-loop.gif` | Explanatory loop, mascot in the center |
+| `docs/morpheus-face.svg` | Animated vector face logo, transparent |
+| `docs/logo.svg` | Animated vector logo (same living face) |
+| `docs/banner.gif` | 1600×640 animated banner, living face |
+| `docs/architecture-loop.gif` | Explanatory loop; the Morpheus face in the center carries the same animation |
+| `docs/avatar.png` | 512×512 static avatar — platform-required still only, never displayed in README/docs |
+| `docs/social-preview.png` | 1280×640 static GitHub social preview — platform-required still only, never displayed in README/docs |
+
+Everywhere the Morpheus face appears in this directory — README,
+docs, explanatory loop, banner, SVG logo and the web chat — it moves
+with the same animation: antennae/nodes sway and orbit, eyes look
+around and blink, cheeks, mouth, star and ears move subtly. The only
+static faces are `avatar.png` and `social-preview.png`, kept solely
+because profile/social platforms require still images.
 
 Regenerate the raster assets with `python3 tools/make_brand.py`
 (requires Pillow; the Morpheus core itself has zero dependencies).
@@ -70,5 +75,9 @@ highlights; the logo itself never sits inside a square or frame.
 - Show the logo as the face only on transparency — no square, frame,
   wordmark or black background around it. Keep clear space around
   the antennae and moving nodes.
+- Never display a static Morpheus face in the directory: use the
+  animated GIF/SVG (or the chat's animated inline SVG). Static
+  avatar/social-preview files exist only for platforms that require
+  still images.
 - The persona menu (Lucy, Débora, …) changes name/voice only — the
   mascot and project identity stay Morpheus.

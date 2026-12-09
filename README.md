@@ -191,9 +191,10 @@ rounded little-monster chief, dark brown/black with colorful facial
 accents. The animated logo above is the face only, on a transparent
 background, drawn frame by frame by `tools/make_brand.py`: antennae
 and nodes move around him, his eyes look around and blink, and his
-cheeks, mouth, star and ears move subtly.
-Logo, avatar,
-banner, social preview and usage rules: [docs/BRAND.md](docs/BRAND.md).
+cheeks, mouth, star and ears move subtly. The same living animation
+appears everywhere his face shows in this directory — including the
+explanatory loop above, the banner, the SVG logo and the web chat.
+Logo, banner and usage rules: [docs/BRAND.md](docs/BRAND.md).
 
 ## What is real here — and what is not
 
@@ -223,8 +224,9 @@ This is a working system, not a mock-up:
   not only websites/apps
 - ✅ **Voice/persona menu** — Lucy, Débora, Flávia, Carolina, Verônica,
   Renan, Carlos, Lupe, Diogo, each with its own voice equalization
-- ✅ **Visual identity** — original mascot, logo/avatar/banner/social
-  preview, black-and-white geometric brand ([docs/BRAND.md](docs/BRAND.md))
+- ✅ **Visual identity** — original mascot with a living animated
+  face everywhere it appears in the directory (logo, loop, banner,
+  SVG, chat), black-and-white geometric brand ([docs/BRAND.md](docs/BRAND.md))
 - ✅ SQLite persistence — state survives restarts
 - ✅ Per-agent bearer tokens, stored only as SHA-256 hashes
 - ✅ HTTP JSON API + CLI, zero dependencies (Python standard library only)
@@ -347,7 +349,7 @@ python3 -m unittest discover -s tests -v
 | `src/morpheus/claude_code.py` | Claude Code worker adapter (local CLI, approval-gated) |
 | `src/morpheus/connectors.py` | Connector catalog and permission scopes |
 | `src/morpheus/personas.py` | Voice/persona menu with equalization presets |
-| `docs/BRAND.md` | Mascot, logo/avatar/banner/social assets, colors, usage |
+| `docs/BRAND.md` | Mascot, animated logo/banner/loop assets, colors, usage |
 | `docs/CONNECTORS.md` | Account/Claude Code setup, login and permission rules |
 | `src/morpheus/server.py` | HTTP JSON API + chat routes + SSE (standard library only) |
 | `src/morpheus/chat_page.py` | The integrated black-and-white web chat page |
@@ -358,7 +360,9 @@ python3 -m unittest discover -s tests -v
 | `tests/` | Core, HTTP and chat end-to-end tests |
 | `docs/ARCHITECTURE.md` | Design, data model, security notes |
 | `docs/PROTOCOL.md` | The agent protocol, step by step |
-| `docs/architecture-loop.gif` | The explanatory loop above |
+| `docs/architecture-loop.gif` | The explanatory loop above (animated Morpheus face in the center) |
+| `docs/morpheus-face.gif` | Animated face logo at the top (transparent, no frame) |
+| `docs/banner.gif` | Animated banner with the living face |
 | `tools/make_loop.py` | Regenerates the loop (needs Pillow) |
 
 ## Roadmap

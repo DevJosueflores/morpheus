@@ -7,9 +7,11 @@ animated logo adds moving antennae/nodes and a living face (eyes look
 around and blink; cheeks, mouth, star and ears move subtly), all
 drawn frame by frame by this script — it is code, not a video.
 Not based on any existing character.
-Outputs: docs/morpheus-face.gif, docs/morpheus-face.png,
-docs/logo.png, docs/avatar.png,
-docs/social-preview.png, docs/banner.png, docs/architecture-loop.gif.
+Outputs: docs/morpheus-face.gif (animated logo), docs/banner.gif
+(animated), docs/architecture-loop.gif (animated face in the center),
+plus docs/avatar.png and docs/social-preview.png — the only static
+faces, kept solely because profile/social platforms require static
+images; they are never displayed in the README/docs.
 """
 
 import math
@@ -256,10 +258,27 @@ STEPS = [
 ]
 
 
-def loop_frame(step, phase, w=960, h=540):
+def banner_frame(t, w=1600, h=640):
+    """Banner whose Morpheus face carries the same living animation."""
+    img = banner(w, h)
+    # Paint over the static mascot, then paste the animated face.
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, int(w * .42), h], fill=WHITE)
+    face = animated_face_frame(t, size=560)
+    img.paste(face, (int(w * .24) - 280, int(h * .54) - 305), face)
+    return img
+
+
+def save_animated_banner(path, frames=36, duration=75):
+    images = [banner_frame(i / frames).quantize(
+        colors=128, method=Image.MEDIANCUT) for i in range(frames)]
+    images[0].save(path, save_all=True, append_images=images[1:],
+                   duration=duration, loop=0, optimize=True)
+
+
+def loop_frame(step, phase, face_t=0.0, w=960, h=540):
     img = Image.new("RGB", (w, h), BLACK)
     d = ImageDraw.Draw(img)
-    d.rectangle([14, 14, w - 14, h - 14], outline=WHITE, width=2)
     d.text((w // 2, 50), "MORPHEUS", font=font("DejaVuSans-Bold.ttf", 34),
            fill=WHITE, anchor="mm")
     center = (w // 2, 262)
@@ -274,7 +293,11 @@ def loop_frame(step, phase, w=960, h=540):
     px = active[0] + (center[0] - active[0]) * t
     py = active[1] + (center[1] - active[1]) * t
     d.ellipse([px - 9, py - 9, px + 9, py + 9], fill=ORB)
-    mascot(d, center[0], center[1], 62)
+    # The center is the same living face as the logo: antennae/nodes
+    # move, eyes look around and blink, cheeks/mouth/star/ears move.
+    face = animated_face_frame(face_t, size=265)
+    img.paste(face, (center[0] - 132, center[1] - 144), face)
+    d = ImageDraw.Draw(img)
     for i, (pos, name) in enumerate(zip(positions, AGENTS)):
         hl = i == step % len(positions)
         d.ellipse([pos[0] - 46, pos[1] - 46, pos[0] + 46, pos[1] + 46],
@@ -290,15 +313,21 @@ def loop_frame(step, phase, w=960, h=540):
 def main():
     DOCS.mkdir(exist_ok=True)
     save_animated_face(DOCS / "morpheus-face.gif")
-    logo().save(DOCS / "morpheus-face.png")
-    logo().save(DOCS / "logo.png")
+    save_animated_banner(DOCS / "banner.gif")
+    # Static exceptions only where a platform requires a still image
+    # (profile avatar, GitHub social preview); never shown in docs.
     logo(512).save(DOCS / "avatar.png")
     banner(social=True).save(DOCS / "social-preview.png")
-    banner(1600, 640).save(DOCS / "banner.png")
-    frames = [loop_frame(step, phase) for step in range(len(STEPS))
-              for phase in (0.0, 0.25, 0.5, 0.75, 1.0, 1.0)]
+    total = len(STEPS) * 6
+    frames = [loop_frame(step, phase, face_t=i / total)
+              for i, (step, phase) in enumerate(
+                  (step, phase) for step in range(len(STEPS))
+                  for phase in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0))]
+    frames = [f.quantize(colors=128, method=Image.MEDIANCUT)
+              for f in frames]
     frames[0].save(DOCS / "architecture-loop.gif", save_all=True,
-                   append_images=frames[1:], duration=160, loop=0)
+                   append_images=frames[1:], duration=110, loop=0,
+                   optimize=True)
     print("brand assets written to", DOCS)
 
 
