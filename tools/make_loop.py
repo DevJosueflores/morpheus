@@ -10,14 +10,14 @@ from PIL import Image, ImageDraw, ImageFont
 
 W, H = 960, 540
 CENTER = (W // 2, 268)
-AGENTS = ["AGENT A", "AGENT B", "AGENT C", "AGENT D", "AGENT E", "AGENT F"]
+AGENTS = ["DESIGN", "FRONTEND", "BACKEND", "DNS", "BUILD", "STORE"]
 STEPS = [
-    "1 · REGISTER  name + capabilities",
-    "2 · HEARTBEAT  presence",
-    "3 · CHAT  ask Morpheus live",
-    "4 · ROUTE  to a capable agent",
-    "5 · TASK  matched by capability",
-    "6 · LEARN  knowledge grows",
+    "1 · ASK  site, APK or iPhone app",
+    "2 · SPEC  Morpheus details it",
+    "3 · DELEGATE  specialist agents",
+    "4 · BUILD  distributed by load",
+    "5 · APPROVE  owner gates: DNS, signing, store",
+    "6 · DELIVER  URL · APK · IPA · store link",
 ]
 FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 TITLE = ImageFont.truetype(f"{FONT_DIR}/DejaVuSans-Bold.ttf", 34)

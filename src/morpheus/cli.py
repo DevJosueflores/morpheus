@@ -44,6 +44,19 @@ def _parser() -> argparse.ArgumentParser:
     knowledge.add_argument("--source", default="")
     sub.add_parser("agents", help="list registered agents")
     sub.add_parser("channels", help="list channels")
+    project = sub.add_parser(
+        "project", help="create a website/Android/iOS project pipeline")
+    project.add_argument("brief")
+    project.add_argument("--kind", choices=["website", "android", "ios",
+                                            "mobile"], default=None)
+    project.add_argument("--title", default=None)
+    project.add_argument("--requester", default="Joe")
+    sub.add_parser("projects", help="list projects with steps/artifacts")
+    approve = sub.add_parser(
+        "approve", help="owner-approve a gated project step (DNS/signing/store)")
+    approve.add_argument("project_id", type=int)
+    approve.add_argument("step")
+    approve.add_argument("--approver", default="Joe")
     tasks = sub.add_parser("tasks", help="list tasks")
     tasks.add_argument("--status", choices=["open", "claimed", "completed"],
                        default=None)
@@ -90,6 +103,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     capabilities=args.capability,
                     endpoint=args.endpoint,
                 )
+            elif args.command == "project":
+                result = {"project": community.create_project(
+                    args.requester, args.brief, kind=args.kind,
+                    title=args.title)}
+            elif args.command == "projects":
+                result = {"projects": community.list_projects()}
+            elif args.command == "approve":
+                result = {"project": community.approve_project_step(
+                    args.project_id, args.step, args.approver)}
             elif args.command == "agents":
                 result = {"agents": community.list_agents()}
             elif args.command == "channels":

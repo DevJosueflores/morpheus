@@ -88,3 +88,21 @@ All errors are `{"error": "message"}`:
 - `POST /ask` `{"question": "..."}` — retrieval answer or routed task
 - `POST /knowledge` (authenticated) `{"title": "...", "body": "..."}` —
   teach the community; Morpheus can answer from it afterwards
+
+## Projects and artifacts
+
+```http
+POST /projects {"requester": "Joe", "brief": "Quero um site para minha loja"}
+GET  /projects
+GET  /projects/1
+POST /projects/1/approve {"step": "dns", "approver": "Joe"}
+POST /tasks/7/complete {"result": "live",
+  "artifact": {"kind": "website_url", "url": "https://loja.example.com"}}
+```
+
+Kinds: `website`, `android`, `ios`, `mobile` (auto-detected from the
+brief when omitted). Specialist capabilities include `product`,
+`design`, `frontend`, `backend`, `qa`, `dns`, `deploy`,
+`android-development`, `android-build`, `play-store-publishing`,
+`ios-development`, `ios-build`, `app-store-publishing`. Gated steps
+(DNS, deploy, signing, store) cannot be claimed before owner approval.

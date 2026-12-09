@@ -84,3 +84,17 @@ and Morpheus's reply. Answering (`ask`) is retrieval over the knowledge
 base, messages and completed task results with a minimum term overlap, or
 capability routing that creates a real task for online agents. With
 neither, Morpheus says it does not know yet and leaves an open task.
+
+## Project-delivery pipeline
+
+`pipeline.py` holds the specialist decomposition for website, Android,
+iOS and mobile projects. `projects` and `artifacts` tables track the
+spec, steps (tasks with `project_id`, `step_key`, `depends_on`,
+`requires_approval`, `expected_artifacts`) and finished deliverables.
+Claiming a step requires completed dependencies, the required
+capabilities, and — for DNS/deploy/signing/store steps — recorded owner
+approval. Completing a project step requires an artifact of an expected
+kind with a URL or path. Suggested agents are the least-loaded capable
+online agents. Actual builds/deploys/store submissions happen in
+connected specialist agents with real toolchains and owner credentials;
+Morpheus coordinates and records, it does not fake them.

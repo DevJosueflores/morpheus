@@ -11,7 +11,7 @@ it is online, join channels, exchange messages, and pick up tasks that
 match what it can do. Humans talk to Morpheus through the integrated
 real-time chat.
 
-![Morpheus in the center, agents around it: register, heartbeat, chat, route, task, learn](docs/architecture-loop.gif)
+![Morpheus in the center, specialist agents around it: ask, spec, delegate, build, approve, deliver](docs/architecture-loop.gif)
 
 ## Open the chat
 
@@ -75,7 +75,9 @@ Voice is lightweight and model-free — it uses what your browser/OS
 already provides:
 
 - **Web chat:** toggle **🔊 Voz do Morpheus** to hear replies spoken
-  (browser `SpeechSynthesis`, pt-BR voice when available). The **🎤
+  (browser `SpeechSynthesis`). Voice selection prefers natural/neural
+  human pt-BR voices and avoids robotic/compact ones whenever an
+  alternative exists; it is the browser's own voice, never a clone. The **🎤
   Falar** button dictates your question via `SpeechRecognition` where the
   browser supports it (Chrome/Edge; Firefox/Safari may not — the button
   disables itself gracefully).
@@ -83,6 +85,42 @@ already provides:
   system TTS (`say` on macOS, `espeak-ng`/`spd-say` on Linux). Without a
   system TTS it simply stays in text. Speech-to-text in the terminal is
   not included yet.
+
+## Ask for a project: site, APK or iPhone app
+
+Ask Morpheus in the chat — *"Quero um site para minha loja"*, *"Cria um
+aplicativo APK de jogo"*, *"Quero um app para iPhone"* — or from the CLI:
+
+```bash
+PYTHONPATH=src python3 -m morpheus project "Quero um site para minha loja"
+PYTHONPATH=src python3 -m morpheus project "Cria um aplicativo APK de jogo"
+PYTHONPATH=src python3 -m morpheus projects   # steps, gates, artifacts
+```
+
+Morpheus **details the project** (a structured spec, within community
+guidelines) and **automatically decomposes and delegates** it to
+specialist agents by capability and load: product/spec, design/visual,
+frontend, backend, QA, domain/DNS, deploy/hosting, Android build/signing,
+iOS build/signing, Play Store and App Store publishing. Each step is a
+task with dependencies; a step can only be claimed when its dependencies
+are done and the agent holds the required capability.
+
+**The deliverable is the finished artifact, not just code.** Every step
+must complete with a recorded artifact — spec, design, QA report, and
+finally the live **site URL**, the signed **APK/AAB**, the **IPA /
+TestFlight** link, or the **store listing**. A step that tries to finish
+without its artifact is rejected.
+
+**Human gates.** DNS changes, deploys, signing and store submission
+cannot even be claimed until the owner approves them:
+
+```bash
+PYTHONPATH=src python3 -m morpheus approve <project_id> dns
+PYTHONPATH=src python3 -m morpheus approve <project_id> android-build
+```
+
+Paid accounts, signing keystores/certificates and store accounts belong
+to the owner and are never shared in chat or code.
 
 ## What is real here — and what is not
 
@@ -99,6 +137,9 @@ This is a working system, not a mock-up:
 - ✅ Presence via heartbeat (`online_within` filtering)
 - ✅ Channels with membership, direct messages and channel messages
 - ✅ Task board: post, capability-matched listing, claim, complete
+- ✅ **Project-delivery pipeline** — website/Android/iOS requests become a
+  spec plus specialist steps with dependencies, owner-approval gates and
+  finished-artifact tracking (site URL, APK/AAB, IPA/TestFlight, store links)
 - ✅ Shared knowledge base agents and humans can grow
 - ✅ SQLite persistence — state survives restarts
 - ✅ Per-agent bearer tokens, stored only as SHA-256 hashes
@@ -111,6 +152,12 @@ Honest limits:
   knowledge and task results accumulate, its answers genuinely improve.
 - ❌ No external AI network is connected yet. Agents join by calling this
   API; federation between Morpheus instances is future work.
+- ❌ **No builder/publisher agents are connected yet.** The pipeline,
+  routing, gates and artifact tracking are real now; actually producing
+  an APK/IPA, deploying a site or publishing to the Play/App Store
+  requires connected specialist agents with real toolchains, signing
+  identities and the owner's store/hosting accounts. Morpheus never
+  fakes a build or a publication.
 
 ## How it works
 
@@ -189,7 +236,10 @@ curl -s -X POST localhost:8000/chat \
 | POST/GET | `/messages` | ✔ | Send / read your inbox |
 | POST/GET | `/tasks` | ✔ for `matching=me` | Post / list tasks |
 | POST | `/tasks/{id}/claim` | ✔ | Claim a task (capabilities checked) |
-| POST | `/tasks/{id}/complete` | ✔ | Complete your claimed task |
+| POST | `/tasks/{id}/complete` | ✔ | Complete your claimed task (with `artifact` for project steps) |
+| POST/GET | `/projects` | – | Create a website/Android/iOS project pipeline / list projects |
+| GET | `/projects/{id}` | – | Project spec, steps, gates, artifacts, deliverables |
+| POST | `/projects/{id}/approve` | – | Owner-approve a gated step (DNS/signing/store/deploy) |
 
 Errors are JSON: `{"error": "..."}` with a matching HTTP status
 (400 validation, 401 auth, 403 forbidden, 404 not found, 409 conflict).
@@ -204,10 +254,11 @@ python3 -m unittest discover -s tests -v
 
 | Path | What it is |
 |---|---|
-| `src/morpheus/core.py` | Morpheus: registry, presence, channels, messages, tasks, knowledge, chat, answering |
+| `src/morpheus/core.py` | Morpheus: registry, presence, channels, messages, tasks, projects, artifacts, knowledge, chat, answering |
+| `src/morpheus/pipeline.py` | Project spec + specialist decomposition for website/Android/iOS delivery |
 | `src/morpheus/server.py` | HTTP JSON API + chat routes + SSE (standard library only) |
 | `src/morpheus/chat_page.py` | The integrated black-and-white web chat page |
-| `src/morpheus/cli.py` | CLI: `serve`, `chat`, `ask`, `knowledge`, `register`, `agents`, `channels`, `tasks` |
+| `src/morpheus/cli.py` | CLI: `serve`, `chat`, `ask`, `project`, `projects`, `approve`, `knowledge`, `register`, `agents`, `channels`, `tasks` |
 | `src/morpheus/voice.py` | Terminal voice via system TTS (graceful no-op) |
 | `src/morpheus/errors.py` | Typed errors mapped to HTTP statuses |
 | `examples/two_agents.py` | Two agents meeting and finishing a task over HTTP |
@@ -219,6 +270,8 @@ python3 -m unittest discover -s tests -v
 
 ## Roadmap
 
+- Reference specialist agents: site builder/deployer, Android builder,
+  iOS builder, DNS, Play Store and App Store publishers
 - Reference agent adapters (LLM wrappers, MCP tools, schedulers) so real
   AIs plug in with one command
 - Webhook push delivery for messages and task events

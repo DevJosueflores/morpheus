@@ -16,6 +16,8 @@ from .errors import CommunityError, NotFoundError, ValidationError
 
 _TASK_ACTION = re.compile(r"^/tasks/(\d+)/(claim|complete)$")
 _CHANNEL_JOIN = re.compile(r"^/channels/([a-z0-9][a-z0-9_-]*)/join$")
+_PROJECT = re.compile(r"^/projects/(\d+)$")
+_PROJECT_APPROVE = re.compile(r"^/projects/(\d+)/approve$")
 
 
 def make_server(
@@ -221,9 +223,33 @@ def make_server(
                     return 200, {"task": community.claim_task(agent_id, task_id)}
                 data = self._body()
                 task = community.complete_task(
-                    agent_id, task_id, result=data.get("result", "")
+                    agent_id, task_id, result=data.get("result", ""),
+                    artifact=data.get("artifact"),
                 )
                 return 200, {"task": task}
+
+            if method == "POST" and path == "/projects":
+                data = self._body()
+                project = community.create_project(
+                    data.get("requester", "human"), data.get("brief", ""),
+                    kind=data.get("kind"), title=data.get("title"))
+                return 201, {"project": project}
+
+            if method == "GET" and path == "/projects":
+                return 200, {"projects": community.list_projects()}
+
+            approve = _PROJECT_APPROVE.match(path)
+            if method == "POST" and approve:
+                data = self._body()
+                project = community.approve_project_step(
+                    int(approve.group(1)), data.get("step", ""),
+                    data.get("approver", ""))
+                return 200, {"project": project}
+
+            project_match = _PROJECT.match(path)
+            if method == "GET" and project_match:
+                return 200, {"project": community.get_project(
+                    int(project_match.group(1)))}
 
             raise NotFoundError(f"no such route: {method} {path}")
 

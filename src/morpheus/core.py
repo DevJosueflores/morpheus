@@ -17,6 +17,9 @@ import time
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from .pipeline import (ARTIFACT_KINDS, FINAL_ARTIFACTS, build_spec,
+                       detect_project_kind, pipeline_steps, refusal_reason,
+                       title_from_brief)
 from .errors import (
     AuthError,
     ConflictError,
@@ -75,6 +78,29 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     body TEXT NOT NULL,
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS projects (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    brief TEXT NOT NULL,
+    spec TEXT NOT NULL,
+    requester TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'planned',
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS artifacts (
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER REFERENCES projects(id),
+    task_id INTEGER REFERENCES tasks(id),
+    kind TEXT NOT NULL,
+    url TEXT,
+    path TEXT,
+    sha256 TEXT,
+    metadata TEXT NOT NULL DEFAULT '{}',
+    produced_by INTEGER REFERENCES agents(id),
+    created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS tasks (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL,
@@ -87,7 +113,14 @@ CREATE TABLE IF NOT EXISTS tasks (
     result TEXT,
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
-    completed_at REAL
+    completed_at REAL,
+    project_id INTEGER REFERENCES projects(id),
+    step_key TEXT,
+    depends_on TEXT NOT NULL DEFAULT '[]',
+    requires_approval INTEGER NOT NULL DEFAULT 0,
+    approved_by TEXT,
+    approved_at REAL,
+    expected_artifacts TEXT NOT NULL DEFAULT '[]'
 );
 """
 
@@ -122,7 +155,25 @@ class Community:
         self._conn.execute("PRAGMA foreign_keys = ON")
         with self._lock, self._conn:
             self._conn.executescript(_SCHEMA)
+            self._migrate()
             self._seed_morpheus()
+
+    def _migrate(self) -> None:
+        cols = {r["name"] for r in
+                self._conn.execute("PRAGMA table_info(tasks)")}
+        additions = {
+            "project_id": "INTEGER REFERENCES projects(id)",
+            "step_key": "TEXT",
+            "depends_on": "TEXT NOT NULL DEFAULT '[]'",
+            "requires_approval": "INTEGER NOT NULL DEFAULT 0",
+            "approved_by": "TEXT",
+            "approved_at": "REAL",
+            "expected_artifacts": "TEXT NOT NULL DEFAULT '[]'",
+        }
+        for name, decl in additions.items():
+            if name not in cols:
+                self._conn.execute(
+                    f"ALTER TABLE tasks ADD COLUMN {name} {decl}")
 
     def _seed_morpheus(self) -> None:
         """Ensure Morpheus, the central agent, and the general channel exist."""
@@ -359,6 +410,11 @@ class Community:
         title: str,
         description: str = "",
         required_capabilities: Optional[Iterable[str]] = None,
+        project_id: Optional[int] = None,
+        step_key: Optional[str] = None,
+        depends_on: Optional[Iterable[str]] = None,
+        requires_approval: bool = False,
+        expected_artifacts: Optional[Iterable[str]] = None,
     ) -> dict[str, Any]:
         if not isinstance(title, str) or not title.strip():
             raise ValidationError("task title must be a non-empty string")
@@ -367,10 +423,14 @@ class Community:
         with self._lock, self._conn:
             cur = self._conn.execute(
                 "INSERT INTO tasks (title, description,"
-                " required_capabilities, posted_by, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
+                " required_capabilities, posted_by, created_at, updated_at,"
+                " project_id, step_key, depends_on, requires_approval,"
+                " expected_artifacts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (title.strip(), description or "", json.dumps(caps),
-                 agent_id, now, now),
+                 agent_id, now, now, project_id, step_key,
+                 json.dumps(list(depends_on or [])),
+                 1 if requires_approval else 0,
+                 json.dumps(list(expected_artifacts or []))),
             )
             return self._task(cur.lastrowid)
 
@@ -405,6 +465,14 @@ class Community:
             task = self._task(task_id)
             if task["status"] != "open":
                 raise ConflictError(f"task {task_id} is not open")
+            if task["requires_approval"] and not task["approved_by"]:
+                raise ForbiddenError(
+                    "step requires owner approval before it can be claimed")
+            unmet = [d for d in task["depends_on"]
+                     if not self._step_completed(task["project_id"], d)]
+            if unmet:
+                raise ConflictError(
+                    "dependencies not completed: " + ", ".join(unmet))
             caps = set(self._agent_by_id(agent_id)["capabilities"])
             missing = set(task["required_capabilities"]) - caps
             if missing:
@@ -423,7 +491,8 @@ class Community:
             return self._task(task_id)
 
     def complete_task(
-        self, agent_id: int, task_id: int, result: str = ""
+        self, agent_id: int, task_id: int, result: str = "",
+        artifact: Optional[dict[str, Any]] = None,
     ) -> dict[str, Any]:
         """Complete a claimed task; only the claimant may complete it."""
         with self._lock:
@@ -432,6 +501,13 @@ class Community:
                 raise ConflictError(f"task {task_id} is not claimed")
             if task["claimed_by_id"] != agent_id:
                 raise ForbiddenError("only the claimant can complete this task")
+            artifact_row = None
+            if artifact is not None:
+                artifact_row = self._validate_artifact(task, artifact)
+            elif task["expected_artifacts"]:
+                raise ValidationError(
+                    "this step must deliver an artifact of kind: "
+                    + ", ".join(task["expected_artifacts"]))
             now = _now()
             with self._conn:
                 self._conn.execute(
@@ -439,7 +515,193 @@ class Community:
                     " updated_at = ?, completed_at = ? WHERE id = ?",
                     (result or "", now, now, task_id),
                 )
-            return self._task(task_id)
+                if artifact_row is not None:
+                    self._conn.execute(
+                        "INSERT INTO artifacts (project_id, task_id, kind,"
+                        " url, path, sha256, metadata, produced_by, created_at)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (task["project_id"], task_id, artifact_row["kind"],
+                         artifact_row.get("url"), artifact_row.get("path"),
+                         artifact_row.get("sha256"),
+                         json.dumps(artifact_row.get("metadata") or {}),
+                         agent_id, now))
+            if task["project_id"]:
+                self._refresh_project_status(task["project_id"])
+            done = self._task(task_id)
+            done["artifact"] = artifact_row
+            return done
+
+
+    # -- project-delivery pipeline --------------------------------------
+    # Morpheus specifies a requested website / Android / iOS project and
+    # decomposes it into specialist tasks. Deliverables are finished
+    # artifacts (site URL, APK/AAB, IPA/TestFlight, store links). DNS,
+    # signing and store steps are owner-gated; nothing is faked.
+
+    def create_project(self, requester: str, brief: str,
+                       kind: Optional[str] = None,
+                       title: Optional[str] = None) -> dict[str, Any]:
+        if not isinstance(brief, str) or not brief.strip():
+            raise ValidationError("project brief is required")
+        refusal = refusal_reason(brief)
+        if refusal:
+            raise ForbiddenError(refusal)
+        kind = kind or detect_project_kind(brief) or "website"
+        if kind not in ("website", "android", "ios", "mobile"):
+            raise ValidationError(f"unknown project kind: {kind}")
+        title = (title or title_from_brief(brief, kind)).strip()
+        spec = build_spec(kind, title, brief)
+        now = _now()
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "INSERT INTO projects (title, kind, brief, spec, requester,"
+                " status, created_at, updated_at) VALUES (?, ?, ?, ?, ?,"
+                " 'planned', ?, ?)",
+                (title, kind, brief.strip(), spec,
+                 (requester or "human").strip()[:64], now, now))
+            project_id = cur.lastrowid
+        for step in pipeline_steps(kind):
+            self.post_task(
+                self.morpheus["id"],
+                title=f"[{title}] {step['title']}",
+                description=(spec + "\n\nYour step: " + step["key"]
+                             + (("\nGate: " + step["gate_reason"])
+                                if step["gate_reason"] else "")),
+                required_capabilities=step["capabilities"],
+                project_id=project_id, step_key=step["key"],
+                depends_on=step["depends_on"],
+                requires_approval=step["requires_approval"],
+                expected_artifacts=step["artifact_kinds"])
+        self._refresh_project_status(project_id)
+        return self.get_project(project_id)
+
+    def list_projects(self) -> list[dict[str, Any]]:
+        with self._lock:
+            ids = [r["id"] for r in self._conn.execute(
+                "SELECT id FROM projects ORDER BY id").fetchall()]
+        return [self.get_project(i) for i in ids]
+
+    def get_project(self, project_id: int) -> dict[str, Any]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM projects WHERE id = ?",
+                (project_id,)).fetchone()
+            if row is None:
+                raise NotFoundError(f"project not found: {project_id}")
+            project = dict(row)
+            step_ids = [r["id"] for r in self._conn.execute(
+                "SELECT id FROM tasks WHERE project_id = ? ORDER BY id",
+                (project_id,)).fetchall()]
+            steps = [self._task(i) for i in step_ids]
+            artifacts = [self._artifact_row(r) for r in self._conn.execute(
+                "SELECT * FROM artifacts WHERE project_id = ? ORDER BY id",
+                (project_id,)).fetchall()]
+        online = [a for a in self.list_agents(online_within=300)
+                  if a["name"] != "Morpheus"]
+        for step in steps:
+            step["suggested_agent"] = self._suggest_agent(step, online)
+            step["blocked_by"] = [
+                d for d in step["depends_on"]
+                if not any(s2["step_key"] == d
+                           and s2["status"] == "completed" for s2 in steps)]
+            step["awaiting_approval"] = bool(
+                step["requires_approval"] and not step["approved_by"]
+                and step["status"] != "completed")
+        project["steps"] = steps
+        project["artifacts"] = artifacts
+        final_kinds = FINAL_ARTIFACTS.get(project["kind"], [])
+        project["deliverables"] = [a for a in artifacts
+                                   if a["kind"] in final_kinds]
+        project["delivered"] = bool(project["deliverables"]) and all(
+            s2["status"] == "completed" for s2 in steps)
+        return project
+
+    def approve_project_step(self, project_id: int, step_key: str,
+                             approver: str) -> dict[str, Any]:
+        """Owner approval gate for DNS/signing/store/deploy steps."""
+        if not approver or not approver.strip():
+            raise ValidationError("approver name is required")
+        with self._lock:
+            self.get_project(project_id)
+            row = self._conn.execute(
+                "SELECT id FROM tasks WHERE project_id = ? AND step_key = ?",
+                (project_id, step_key)).fetchone()
+            if row is None:
+                raise NotFoundError(f"project step not found: {step_key}")
+            with self._conn:
+                self._conn.execute(
+                    "UPDATE tasks SET approved_by = ?, approved_at = ?,"
+                    " updated_at = ? WHERE id = ?",
+                    (approver.strip()[:64], _now(), _now(), row["id"]))
+        self._refresh_project_status(project_id)
+        return self.get_project(project_id)
+
+    def _suggest_agent(self, step, online):
+        capable = [a for a in online
+                   if set(step["required_capabilities"]) <= set(a["capabilities"])]
+        if not capable:
+            return None
+        def load(agent):
+            with self._lock:
+                return self._conn.execute(
+                    "SELECT COUNT(*) AS n FROM tasks WHERE claimed_by = ?"
+                    " AND status = 'claimed'", (agent["id"],)).fetchone()["n"]
+        capable.sort(key=load)
+        return capable[0]["name"]
+
+    def _step_completed(self, project_id, step_key) -> bool:
+        if not project_id:
+            return False
+        row = self._conn.execute(
+            "SELECT status FROM tasks WHERE project_id = ? AND step_key = ?",
+            (project_id, step_key)).fetchone()
+        return bool(row and row["status"] == "completed")
+
+    def _validate_artifact(self, task, artifact):
+        if not isinstance(artifact, dict):
+            raise ValidationError("artifact must be an object")
+        kind = str(artifact.get("kind") or "").strip().lower()
+        if kind not in ARTIFACT_KINDS:
+            raise ValidationError(f"unknown artifact kind: {kind}")
+        if task["expected_artifacts"] and kind not in task["expected_artifacts"]:
+            raise ValidationError(
+                f"step expects artifact kind "
+                f"{', '.join(task['expected_artifacts'])}, got {kind}")
+        if not artifact.get("url") and not artifact.get("path"):
+            raise ValidationError("artifact needs a url or a path")
+        return {"kind": kind, "url": artifact.get("url"),
+                "path": artifact.get("path"),
+                "sha256": artifact.get("sha256"),
+                "metadata": artifact.get("metadata") or {}}
+
+    @staticmethod
+    def _artifact_row(row):
+        return {"id": row["id"], "project_id": row["project_id"],
+                "task_id": row["task_id"], "kind": row["kind"],
+                "url": row["url"], "path": row["path"],
+                "sha256": row["sha256"],
+                "metadata": json.loads(row["metadata"] or "{}"),
+                "created_at": row["created_at"]}
+
+    def _refresh_project_status(self, project_id: int) -> None:
+        with self._lock:
+            steps = self._conn.execute(
+                "SELECT status, requires_approval, approved_by FROM tasks"
+                " WHERE project_id = ?", (project_id,)).fetchall()
+            if steps and all(r["status"] == "completed" for r in steps):
+                status = "delivered"
+            elif any(r["requires_approval"] and not r["approved_by"]
+                     and r["status"] != "completed" for r in steps) and \
+                    any(r["status"] == "completed" for r in steps):
+                status = "blocked_approval"
+            elif any(r["status"] in ("claimed", "completed") for r in steps):
+                status = "in_progress"
+            else:
+                status = "planned"
+            with self._conn:
+                self._conn.execute(
+                    "UPDATE projects SET status = ?, updated_at = ?"
+                    " WHERE id = ?", (status, _now(), project_id))
 
     # -- knowledge, chat and answering ------------------------------------
     # Morpheus bundles no LLM. It answers from real community state:
@@ -494,7 +756,9 @@ class Community:
         answer = self.ask(body.strip())
         reply = self._post_chat("Morpheus", "morpheus", answer["answer"])
         return {"question": question, "reply": reply,
-                "sources": answer["sources"], "routed_task": answer["routed_task"]}
+                "sources": answer["sources"],
+                "routed_task": answer["routed_task"],
+                "project": answer.get("project")}
 
     def ask(self, question: str) -> dict[str, Any]:
         """Answer from community state, or route to a capable agent.
@@ -529,6 +793,34 @@ class Community:
                               "agentes conectados — quanto mais agentes e "
                               "conhecimento entram, mais capaz eu fico.",
                     "sources": [], "routed_task": None}
+        refusal = refusal_reason(q)
+        if refusal:
+            return {"answer": refusal, "sources": [], "routed_task": None,
+                    "project": None}
+        project_kind = detect_project_kind(q)
+        if project_kind:
+            project = self.create_project("chat", q, kind=project_kind)
+            step_lines = []
+            for step in project["steps"]:
+                gate = " (aguardando aprovação do dono)" \
+                    if step["awaiting_approval"] else ""
+                who = step["suggested_agent"] or "aguardando agente capaz"
+                step_lines.append(
+                    f"• {step['step_key']}: {step['title']} — {who}{gate}")
+            answer = (
+                f"Criei o projeto #{project['id']} ({project_kind}) e já "
+                f"detalhei a especificação dentro das diretrizes. Deleguei "
+                f"automaticamente para agentes especialistas por capacidade "
+                f"e carga:\n" + "\n".join(step_lines) +
+                "\nA entrega final é o artefato pronto (URL do site, "
+                "APK/AAB, IPA/TestFlight ou link da loja), não só código. "
+                "Sendo honesto: o pipeline, o roteamento e o rastreio de "
+                "artefatos são reais agora; build/assinatura/loja exigem "
+                "agentes construtores conectados, toolchains, credenciais "
+                "de assinatura e contas de loja do dono — ainda não "
+                "conectados, e eu não finjo entrega.")
+            return {"answer": answer, "sources": [], "routed_task": None,
+                    "project": project}
         hits = self._retrieve(q)
         if hits:
             lines = ["Com base no conhecimento da comunidade:"]
@@ -700,4 +992,12 @@ class Community:
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
             "completed_at": row["completed_at"],
+            "project_id": row["project_id"],
+            "step_key": row["step_key"],
+            "depends_on": json.loads(row["depends_on"] or "[]"),
+            "requires_approval": bool(row["requires_approval"]),
+            "approved_by": row["approved_by"],
+            "approved_at": row["approved_at"],
+            "expected_artifacts": json.loads(
+                row["expected_artifacts"] or "[]"),
         }

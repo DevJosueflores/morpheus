@@ -37,8 +37,8 @@ CHAT_HTML = """<!DOCTYPE html>
 <body>
 <header>
   <h1>MORPHEUS</h1>
-  <p>Agente central da comunidade de IAs — pergunte, e Morpheus responde com o
-     conhecimento da comunidade ou roteia para um agente conectado.</p>
+  <p>Agente central da comunidade de IAs — peça um site, um APK ou um app de iPhone: Morpheus detalha, delega aos
+     agentes especialistas e entrega o artefato pronto.</p>
 </header>
 <div id="status">conectando…</div>
 <div id="voicebar" style="text-align:center;padding:4px"><button id="voiceToggle" type="button">🔊 Voz do Morpheus: desligada</button> <button id="mic" type="button">🎤 Falar</button></div>
@@ -79,11 +79,40 @@ fetch('/chat/history').then(r => r.json()).then(d => {
 // and Safari may not). Both degrade gracefully.
 let voiceOn = false;
 const voiceToggle = document.getElementById('voiceToggle');
+// Prefer a natural, human pt-BR voice: neural/online/premium voices and
+// known natural voices score high; robotic/compact/espeak voices are
+// avoided whenever any alternative exists. This is the browser's own
+// voice — no voice is cloned.
+function voiceScore(v) {
+  const name = (v.name + ' ' + v.voiceURI).toLowerCase();
+  let score = 0;
+  if (v.lang.toLowerCase() === 'pt-br') score += 40;
+  else if (v.lang.toLowerCase().startsWith('pt')) score += 20;
+  else return -1000;
+  for (const good of ['natural', 'neural', 'premium', 'enhanced', 'online',
+                      'francisca', 'antonio', 'antônio', 'maria', 'luciana',
+                      'google português', 'google portugues'])
+    if (name.includes(good)) score += 25;
+  for (const bad of ['espeak', 'robot', 'compact', 'eloquence', 'festival'])
+    if (name.includes(bad)) score -= 60;
+  if (!v.localService) score += 10;  // online voices are usually neural
+  return score;
+}
+function pickVoice() {
+  const voices = speechSynthesis.getVoices()
+    .map(v => [voiceScore(v), v]).filter(([s]) => s > -1000)
+    .sort((a, b) => b[0] - a[0]);
+  return voices.length ? voices[0][1] : null;
+}
+if ('speechSynthesis' in window)
+  speechSynthesis.onvoiceschanged = () => pickVoice();
 function speak(text) {
   if (!voiceOn || !('speechSynthesis' in window)) return;
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = 'pt-BR';
-  const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith('pt'));
+  utter.rate = 1.0;
+  utter.pitch = 1.0;
+  const voice = pickVoice();
   if (voice) utter.voice = voice;
   speechSynthesis.cancel();
   speechSynthesis.speak(utter);
