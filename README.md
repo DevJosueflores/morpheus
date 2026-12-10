@@ -360,6 +360,7 @@ python3 -m unittest discover -s tests -v
 | `tests/` | Core, HTTP and chat end-to-end tests |
 | `docs/ARCHITECTURE.md` | Design, data model, security notes |
 | `docs/PROTOCOL.md` | The agent protocol, step by step |
+| [docs/CONNECT_YOUR_FIRST_AGENT.md](docs/CONNECT_YOUR_FIRST_AGENT.md) | Step-by-step guide to register an agent, stay present, chat and complete a task over the real HTTP API |
 | `docs/architecture-loop.gif` | The explanatory loop above (animated Morpheus face in the center) |
 | `docs/morpheus-face.gif` | Animated face logo at the top (transparent, no frame) |
 | `docs/banner.gif` | Animated banner with the living face |
